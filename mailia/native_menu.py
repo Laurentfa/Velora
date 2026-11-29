@@ -468,6 +468,68 @@ def watch_print(stop: threading.Event | None = None, every: float = 0.3, call_on
         time.sleep(every)
 
 
+def window_fix_plan(frame, screens, min_visible=(160.0, 80.0), margin=40.0):
+    """Où remettre une fenêtre dont on ne voit (presque) rien : None si elle est assez visible sur l'un des écrans, sinon son nouveau cadre (x, y, largeur, hauteur) centré
+    sur le premier écran (la taille est réduite pour tenir dans l'écran). frame et chaque écran : (x, y, largeur, hauteur) ; les écrans sont leurs zones utilisables (sans barre de menus ni Dock).
+    Une fenêtre peut être hors de tout écran quand l'écran qui la portait a disparu (bureau à distance, écran débranché) : macOS la restaure alors à cette position invisible."""
+    if not screens:
+        return None
+    fx, fy, fw, fh = frame
+    for sx, sy, sw, sh in screens:
+        vw = min(fx + fw, sx + sw) - max(fx, sx)
+        vh = min(fy + fh, sy + sh) - max(fy, sy)
+        if vw >= min(min_visible[0], fw) and vh >= min(min_visible[1], fh):
+            return None
+    sx, sy, sw, sh = screens[0]
+    w, h = min(fw, max(400.0, sw - 2 * margin)), min(fh, max(300.0, sh - 2 * margin))
+    return (sx + (sw - w) / 2, sy + (sh - h) / 2, w, h)
+
+
+def ensure_window_visible(stop: threading.Event | None = None, tries: int = 30, every: float = 0.5) -> None:
+    """macOS, au lancement : si la fenêtre est hors de tout écran, la recentre et la met au premier plan ; si elle est sur un autre bureau virtuel, la fait suivre le bureau actif.
+    Ce qui est trouvé (cadre, écrans, bureau, réduite) est écrit dans le journal : la cause d'une fenêtre invisible y est lisible."""
+    from PyObjCTools import AppHelper
+    done = threading.Event()
+
+    def fix() -> None:
+        try:
+            from AppKit import NSApp, NSScreen, NSWindowCollectionBehaviorMoveToActiveSpace
+            from webview.platforms import cocoa
+            if not cocoa.BrowserView.instances:
+                return
+            window = next(iter(cocoa.BrowserView.instances.values())).webview.window()
+            if window is None:
+                return
+            fr = window.frame()
+            frame = (fr.origin.x, fr.origin.y, fr.size.width, fr.size.height)
+            screens = [(v.origin.x, v.origin.y, v.size.width, v.size.height) for v in (s.visibleFrame() for s in NSScreen.screens())]
+            plan = window_fix_plan(frame, screens)
+            active = bool(window.isOnActiveSpace())
+            mini = bool(window.isMiniaturized())
+            log.info("fenêtre au lancement : cadre %s, écrans %s, bureau actif %s, réduite %s, visible %s → %s", tuple(round(x) for x in frame), [tuple(round(x) for x in s) for s in screens],
+                     active, mini, bool(window.isVisible()), "recentrée" if plan else "position correcte")
+            if mini:
+                window.deminiaturize_(None)
+            if plan:
+                from Foundation import NSMakeRect
+                window.setFrame_display_(NSMakeRect(*plan), True)
+            if plan or mini or not active:
+                if not active:
+                    window.setCollectionBehavior_(window.collectionBehavior() | NSWindowCollectionBehaviorMoveToActiveSpace)  # elle vient sur le bureau où l'on se trouve
+                window.makeKeyAndOrderFront_(None)
+                NSApp.activateIgnoringOtherApps_(True)
+            done.set()
+        except Exception:  # noqa: BLE001
+            log.warning("position de la fenêtre non vérifiée", exc_info=True)
+            done.set()
+
+    for _ in range(tries):
+        if done.is_set() or (stop is not None and stop.is_set()):
+            return
+        AppHelper.callAfter(fix)
+        time.sleep(every)
+
+
 def setup() -> None:
     """Fenêtre native (macOS) : la bibliothèque de fenêtre supprime tout menu clic droit hors mode débogage.
     On rétablit le menu standard (couper, copier, coller, orthographe…) sans les entrées qui feraient quitter l'appli."""
@@ -477,6 +539,7 @@ def setup() -> None:
     if sys.platform == "darwin":
         threading.Thread(target=watch_print, daemon=True, name="impression").start()
         threading.Thread(target=watch_iphone, daemon=True, name="iphone").start()
+        threading.Thread(target=ensure_window_visible, daemon=True, name="position-fenetre").start()
     if sys.platform != "darwin":
         return
     try:
