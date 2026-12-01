@@ -562,7 +562,10 @@ class EwsProvider:
         self._item(uid).move(self._folder(dest_key))
 
     def delete(self, key: str, uid: str) -> None:
-        self._item(uid).move_to_trash()  # corbeille, pas de suppression définitive
+        try:
+            self._item(uid).move_to_trash()  # corbeille, pas de suppression définitive
+        except (RuntimeError, ErrorItemNotFound, ErrorInvalidIdMalformed):
+            pass  # déjà supprimé (ailleurs, ou remplacé : un brouillon enregistré à nouveau change d'identifiant) : le résultat voulu est atteint
 
     def threading(self, key: str, uids: list[str]) -> dict[str, str]:
         """uid -> identifiant de conversation, pour les messages synchronisés avant l'arrivée des conversations."""

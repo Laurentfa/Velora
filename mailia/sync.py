@@ -507,7 +507,9 @@ def _forget_local_draft(account: str, uid: str, folder: str) -> None:
     """Un brouillon du dossier Brouillons vient d'être supprimé ou déplacé : sa copie locale ne doit pas rester (l'éditeur la réenregistrerait et la recréerait sur le serveur)."""
     known = db.draft_by_ref(account, uid)
     if known and (known.get("server_folder") or folder) == folder:
-        db.draft_delete(known["id"], keep_server=True)
+        # `uid` est la copie actuelle du brouillon : elle vient d'être supprimée, rien d'autre à retirer. Sinon c'est une ancienne copie (la liste n'était pas encore à jour) :
+        # la copie actuelle est supprimée aussi, sinon elle réapparaîtrait dans le dossier.
+        db.draft_delete(known["id"], keep_server=known.get("server_ref") == uid)
 
 
 def perform(m: dict, kind: str, dest: str | None = None) -> None:

@@ -229,7 +229,7 @@ def _init() -> None:
                 c.execute(f"ALTER TABLE {tbl} ADD COLUMN importance INTEGER DEFAULT 1")
             if tbl == "outbox" and "receipt" not in have:  # accusé de réception demandé à l'envoi (0 non, 1 oui)
                 c.execute("ALTER TABLE outbox ADD COLUMN receipt INTEGER DEFAULT 0")
-            for col in ("source", "api_key") + (("api_note", "server_ref", "server_at", "server_folder") if tbl == "drafts" else ()):  # origine : « api » quand un programme ou un assistant l'a créé ; copie sur le serveur
+            for col in ("source", "api_key") + (("api_note", "server_ref", "server_at", "server_folder", "old_refs") if tbl == "drafts" else ()):  # origine : « api » quand un programme ou un assistant l'a créé ; copie sur le serveur
                 if col not in have:
                     c.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} TEXT DEFAULT ''")
         if "receipt_to" not in cols:  # adresse à qui envoyer l'accusé de réception demandé par l'expéditeur (NULL : pas encore lu, vide : pas demandé)
@@ -626,14 +626,38 @@ def drafts_to_push(limit: int = 5) -> list[dict]:
             "SELECT * FROM drafts WHERE COALESCE(source,'')<>'api' AND (server_at IS NULL OR server_at='' OR updated>server_at) ORDER BY updated LIMIT ?", (limit,))]
 
 
+OLD_REFS_KEPT = 6  # anciennes références d'un brouillon gardées (Exchange en crée une nouvelle à chaque enregistrement)
+
+
 def draft_set_server(did: str, ref: str, at: str, folder: str) -> None:
+    """Note la copie du brouillon sur le serveur. Une copie remplacée (Exchange crée un nouvel élément à chaque enregistrement et supprime l'ancien) reste reconnaissable par `draft_by_ref` :
+    la liste des messages peut encore montrer l'ancienne le temps d'une synchronisation."""
     with conn() as c:
-        c.execute("UPDATE drafts SET server_ref=?, server_at=?, server_folder=? WHERE id=?", (ref, at, folder, did))
+        r = c.execute("SELECT server_ref, old_refs FROM drafts WHERE id=?", (did,)).fetchone()
+        olds = []
+        if r:
+            try:
+                olds = [x for x in json.loads(r["old_refs"] or "[]") if isinstance(x, str)]
+            except ValueError:
+                olds = []
+            if r["server_ref"] and r["server_ref"] != ref:
+                olds = ([r["server_ref"]] + [x for x in olds if x != r["server_ref"]])[:OLD_REFS_KEPT]
+            olds = [x for x in olds if x != ref]
+        c.execute("UPDATE drafts SET server_ref=?, server_at=?, server_folder=?, old_refs=? WHERE id=?", (ref, at, folder, json.dumps(olds), did))
 
 
 def draft_by_ref(account: str, ref: str) -> dict | None:
+    """Le brouillon local dont la copie serveur est `ref`, ou dont c'est une ancienne copie (remplacée par un enregistrement plus récent)."""
     with conn() as c:
         r = c.execute("SELECT * FROM drafts WHERE account=? AND server_ref=?", (account, ref)).fetchone()
+        if r is None and ref:
+            for d in c.execute("SELECT * FROM drafts WHERE account=? AND old_refs LIKE ?", (account, f"%{json.dumps(ref)[1:-1]}%")):
+                try:
+                    if ref in json.loads(d["old_refs"] or "[]"):
+                        r = d
+                        break
+                except ValueError:
+                    continue
     return dict(r) if r else None
 
 
