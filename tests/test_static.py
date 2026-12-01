@@ -33,7 +33,7 @@ def test_signature_block_embeds_remote_images(monkeypatch):
     monkeypatch.setattr(compose, "signature_on", lambda: True)
     monkeypatch.setattr(compose, "signature_html", lambda a="": '<p>x<img src="http://h.example/a.png"></p>')
     monkeypatch.setattr(compose, "_fetch_signature_image", lambda u: (b"\x89PNG", "image/png"))
-    assert "data:image/png;base64," in compose.sig_block("a") and "http://h.example" not in compose.sig_block("a")
+    assert "data:image/png;base64," in compose.sig_block("a", "") and "http://h.example" not in compose.sig_block("a", "")  # "" = ma signature (en décembre, le modèle automatique est celui de Noël)
 
 
 def test_csv_preview_is_a_table():
