@@ -55,12 +55,24 @@ def signature_models_dialog(host=None, on_change=None) -> None:
                 name = ui.input("Nom du modèle", value=cur[0] if cur else "").props("outlined dense stack-label").classes("w-full").mark("sigm-name")
                 box = {"html": cur[1] if cur else "<p>{{nom}}</p>"}
                 make_editor(box["html"], lambda e: box.__setitem__("html", e.value or ""), "160px", source=True)
+
+                def save() -> None:
+                    """Enregistre tout de suite, dans le clic (rien n'attend la fermeture de la fenêtre) ; un nom vide ou une erreur se disent, la fenêtre reste ouverte."""
+                    if not (name.value or "").strip():
+                        ui.notify("Donnez un nom au modèle.", type="warning")
+                        return
+                    try:
+                        compose.save_user_model(key, name.value, htmlmail.sanitize_outgoing(box["html"]))
+                    except Exception as e:  # noqa: BLE001
+                        ui.notify(f"Le modèle n'a pas pu être enregistré : {e}", type="negative")
+                        return
+                    ed.submit(True)
+                    changed()
+                    ui.notify("Modèle enregistré.", type="positive")
                 with ui.row().classes("justify-end w-full"):
                     ui.button("Annuler", on_click=lambda: ed.submit(False)).props("flat no-caps")
-                    ui.button("Enregistrer", on_click=lambda: ed.submit(True)).props("unelevated no-caps color=primary").mark("sigm-save")
-            if await ed and name.value.strip():
-                compose.save_user_model(key, name.value, htmlmail.sanitize_outgoing(box["html"]))
-                changed()
+                    ui.button("Enregistrer", on_click=save).props("unelevated no-caps color=primary").mark("sigm-save")
+            await ed
 
         listing()
         with ui.row().classes("justify-between w-full"):

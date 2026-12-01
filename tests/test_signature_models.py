@@ -144,3 +144,28 @@ def test_the_images_of_a_model_are_embedded_like_those_of_the_main_signature(mon
     assert "data:image/png;base64," in sent
     other = compose.embed_signature_images('<img src="http://autre.fr/pistage.png">')  # une image qui n'est ni d'un modèle ni de la signature reste telle quelle
     assert "pistage.png" in other and "data:" not in other
+
+
+async def test_a_new_model_is_saved_from_the_editor(user, box) -> None:
+    ui.page("/gm3")(lambda: ui.button("ouvrir", on_click=lambda: __import__("mailia.ui_sigmodels", fromlist=["x"]).signature_models_dialog(None)))
+    await user.open("/gm3")
+    user.find("ouvrir").click()
+    await user.should_see(marker="sigm-new")
+    user.find(marker="sigm-new").click()
+    await user.should_see(marker="sigm-save")
+    user.find(marker="sigm-save").click()  # sans nom : rien n'est créé, et on le dit
+    await user.should_see("Donnez un nom au modèle.")
+    user.find(marker="sigm-name").type("Mon modèle neuf")
+    user.find(marker="sigm-save").click()
+    await user.should_see("Modèle enregistré.")
+    assert any(v[0] == "Mon modèle neuf" for v in compose.user_models().values())
+    await user.should_see("Mon modèle neuf")
+
+
+async def test_settings_open_even_when_every_signature_model_was_deleted(user, box) -> None:
+    from mailia import ui_settings
+    for key in list(compose.all_models()):
+        compose.delete_user_model(key)
+    ui.page("/st")(lambda: ui_settings._tab_aff({"SIG_ON": True, "SIG_HTML": ""}))
+    await user.open("/st")
+    await user.should_see("Signature de Noël")
