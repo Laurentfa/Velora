@@ -869,6 +869,25 @@ async def test_a_template_created_from_the_manager_is_saved_and_listed(user, mon
         user.find(marker="tpl-new").click()
         await user.should_see("{{patient}}")
         await user.should_see("{{tableau}}")
+        # les variables s'insèrent dans l'objet ou dans le texte, selon le dernier champ où l'on a cliqué
+        allj: list = []
+        orig = ui.run_javascript
+        ui.run_javascript = lambda code, **k: allj.append(code)
+        js = type("J", (), {"__len__": lambda self: len([c for c in allj if "mailiaInsert" in c or "setRangeText" in c]), "__getitem__": lambda self, i: [c for c in allj if "mailiaInsert" in c or "setRangeText" in c][i]})()  # (la mascotte envoie aussi du JavaScript, sans rapport)
+        try:
+            user.find(kind=ui.button, content="{{patient}}").click()
+            await asyncio.sleep(0.2)
+            assert len(js) == 1 and "mailiaInsert" in js[0] and "{{patient}}" in js[0], allj  # par défaut : dans le texte
+            user.find(marker="tpl-subj").trigger("focus")
+            await asyncio.sleep(0.2)
+            user.find(kind=ui.button, content="{{patient}}").click()
+            await asyncio.sleep(0.2)
+            assert len(js) == 2 and "setRangeText" in js[1] and "{{patient}}" in js[1], allj  # l'objet est actif : dans l'objet
+            user.find(kind=ui.button, content="{{tableau}}").click()
+            await asyncio.sleep(0.2)
+            assert len(js) == 2  # un tableau ne s'insère pas dans l'objet
+        finally:
+            ui.run_javascript = orig
         user.find(marker="tpl-name").type("Modèle de test")
         user.find(marker="tpl-save").click()
         for _ in range(40):  # l'enregistrement se fait dans la tâche de la boîte de dialogue

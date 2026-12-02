@@ -439,7 +439,9 @@ class DraftsMixin:
                 with ui.dialog() as ed, ui.card().style("width:880px;max-width:96vw"):
                     ui.label("Modifier le modèle" if t else "Nouveau modèle").classes("text-h6")
                     name = ui.input("Nom du modèle", value=(t or {}).get("name", "")).props("outlined dense stack-label").classes("w-full").mark("tpl-name")
-                    subj = ui.input("Objet (facultatif)", value=(t or {}).get("subject", "")).props("outlined dense stack-label").classes("w-full")
+                    subj = ui.input("Objet (facultatif)", value=(t or {}).get("subject", "")).props("outlined dense stack-label").classes("w-full").mark("tpl-subj")
+                    target = {"w": "body"}  # là où un clic sur une variable l'insère : le dernier champ où l'on a cliqué (objet ou texte)
+                    subj.on("focus", lambda: target.update(w="subj"))
                     rc = {"to": (t or {}).get("to_addrs", "") or "", "cc": (t or {}).get("cc", "") or "", "bcc": (t or {}).get("bcc", "") or ""}
                     opts = contacts_ui.recipient_options()  # mêmes suggestions (contacts, groupes, favoris) que dans la rédaction d'un message
                     contacts_ui.recipients_field("À (facultatif)", rc, "to", opts)
@@ -453,14 +455,25 @@ class DraftsMixin:
                     from mailia import modules
                     tags = [("Réponse", [("prenom", "prénom de l'interlocuteur"), ("nom", "nom de l'interlocuteur"), ("date", "date du jour"), ("objet", "objet du message")])]
                     tags += [(g["title"], g["vars"] + g["html_vars"]) for g in modules.slots["tplvars"] if g["vars"] or g["html_vars"]]
+                    html_names = {n for g in modules.slots["tplvars"] for n, _ in g["html_vars"]}  # variables à contenu HTML (un tableau) : seulement dans le texte
                     ed_box = {}
-                    ui.label("Cliquez sur une variable pour l'insérer dans le texte (à l'endroit du curseur) :").classes("text-caption text-grey")
+
+                    def put(var: str) -> None:
+                        token = "{{" + var + "}}"
+                        if target["w"] != "subj":
+                            return ui.run_javascript(f"mailiaInsert({json.dumps(ed_box['e'].html_id)}, {json.dumps(token)})")
+                        if var in html_names:
+                            return ui.notify("Cette variable (tableau) ne s'utilise que dans le texte du message.", type="warning")
+                        ui.run_javascript("const el=document.getElementById(" + json.dumps("c" + str(subj.id)) + ");if(el){el.focus();const s=el.selectionStart==null?el.value.length:el.selectionStart,e=el.selectionEnd==null?s:el.selectionEnd;"
+                                          "el.setRangeText(" + json.dumps(token) + ",s,e,'end');el.dispatchEvent(new Event('input',{bubbles:true}));}")
+                    ui.label("Cliquez sur une variable pour l'insérer à l'endroit du curseur, dans l'objet ou dans le texte (le dernier champ où vous avez cliqué) :").classes("text-caption text-grey")
                     for group, items in tags:
                         with ui.row().classes("w-full items-center gap-1").style("flex-wrap:wrap"):
                             ui.label(group + " :").classes("text-caption").style("font-weight:600")
                             for var, hint in items:  # (pas « name » : c'est le champ « Nom du modèle », lu plus bas)
-                                ui.button("{{" + var + "}}", on_click=lambda _, n=var: ui.run_javascript(f"mailiaInsert({json.dumps(ed_box['e'].html_id)}, {json.dumps('{{' + n + '}}')})")).props("flat dense no-caps size=sm color=primary").tooltip(hint)
+                                ui.button("{{" + var + "}}", on_click=lambda _, n=var: put(n)).props("flat dense no-caps size=sm color=primary").tooltip(hint)
                     ed_box["e"] = make_editor(box["html"], lambda e: box.__setitem__("html", e.value or ""), "200px")
+                    ed_box["e"].on("focus", lambda: target.update(w="body"))
                     with ui.row().classes("justify-end w-full"):
                         ui.button("Annuler", on_click=lambda: ed.submit(False)).props("flat no-caps")
                         ui.button("Enregistrer", on_click=lambda: ed.submit(True)).props("unelevated no-caps color=primary").mark("tpl-save")
