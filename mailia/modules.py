@@ -425,9 +425,22 @@ class ModuleAPI:
             with ui.row().classes("justify-end w-full gap-2"):
                 ui.button("Annuler", on_click=lambda: dlg.submit(False)).props("flat no-caps")
                 ui.button("Autoriser", on_click=lambda: dlg.submit(True)).props("unelevated no-caps color=negative").mark("module-send-confirm")
-        if await dlg:
+        ok = await dlg
+        dlg.delete()
+        if ok:
             set_send_allowed(self.id, True)
             ui.notify("Envoi automatique autorisé pour ce module.", type="warning")
+        return self.id in send_allowed_ids()
+
+    def set_send_authorization(self, on: bool, source: str = "") -> bool:
+        """Pour un module qui déclare « sends_mail » ET « send_control: module » dans module.json : fixe son autorisation d'envoi automatique SANS boîte de dialogue de Velora. Réservé au cas où l'utilisateur l'a demandé depuis un
+        autre ordinateur (poste client d'un module en mode client) : l'APPELANT doit lui avoir fait confirmer le changement sur cet ordinateur-là. `source` dit d'où vient la demande (inscrit dans le journal). Pour une demande
+        faite sur l'ordinateur même, utiliser `ask_send_authorization` (confirmation de Velora). Rend l'état après l'appel."""
+        info = next((m for m in discover() if m["id"] == self.id), {})
+        if not (info.get("sends_mail") and info.get("send_control") == "module"):
+            raise ValueError("Ce module ne règle pas lui-même son autorisation d'envoi.")
+        set_send_allowed(self.id, bool(on))
+        log.warning("module %s : envoi automatique %s depuis %s", self.id, "AUTORISÉ" if on else "retiré", source or "un appel du module")
         return self.id in send_allowed_ids()
 
     def send_draft(self, draft_id: str, delay_seconds: int = 0) -> str:

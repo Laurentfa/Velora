@@ -935,3 +935,21 @@ async def test_a_module_can_ask_for_its_own_send_authorization_with_velora_confi
         assert results["off"] is False and not mailer.can_send()
     finally:
         modules.set_send_allowed("mailer", False)
+
+
+def test_a_module_that_controls_its_own_send_authorization_can_set_it_for_a_remote_request(mod_dir, caplog) -> None:
+    make(mod_dir, "mailer", "def register(api):\n    pass\n", sends_mail=True, send_control="module")
+    make(mod_dir, "other", "def register(api):\n    pass\n", sends_mail=True)  # sends_mail sans send_control : l'interrupteur reste celui de Velora
+    make(mod_dir, "quiet", "def register(api):\n    pass\n")
+    api = lambda i: modules.ModuleAPI({"id": i, "dir": mod_dir / i, "name": i})
+    try:
+        with caplog.at_level("WARNING", logger="mailia.modules"):
+            assert api("mailer").set_send_authorization(True, "un poste client") is True and api("mailer").can_send()
+        assert any("AUTORISÉ" in r.getMessage() and "un poste client" in r.getMessage() for r in caplog.records), "la demande est inscrite dans le journal"
+        assert api("mailer").set_send_authorization(False, "un poste client") is False and not api("mailer").can_send()
+        for other in ("other", "quiet"):
+            with pytest.raises(ValueError):
+                api(other).set_send_authorization(True, "x")
+            assert not api(other).can_send()
+    finally:
+        modules.set_send_allowed("mailer", False)
