@@ -265,7 +265,7 @@ def discover() -> list[dict]:
     for d in sorted(p for p in DIR.iterdir() if p.is_dir() and not p.name.startswith((".", "_"))):
         info = {"id": d.name, "name": d.name, "version": "", "description": "", "api": 1, "dir": d}
         try:
-            info.update({k: v for k, v in json.loads((d / "module.json").read_text(encoding="utf-8")).items() if k in ("name", "version", "description", "api", "sends_mail")})
+            info.update({k: v for k, v in json.loads((d / "module.json").read_text(encoding="utf-8")).items() if k in ("name", "version", "description", "api", "sends_mail", "send_control")})
         except (OSError, ValueError):
             info["error"] = "module.json absent ou illisible"
         if not (d / "module.py").is_file():
@@ -404,6 +404,30 @@ class ModuleAPI:
 
     def can_send(self) -> bool:
         """L'utilisateur a-t-il autorisé ce module à mettre des mails en file d'envoi ? (interrupteur de Paramètres › Modules, éteint par défaut ; réservé aux modules qui déclarent « sends_mail » dans module.json)."""
+        return self.id in send_allowed_ids()
+
+    async def ask_send_authorization(self, on: bool) -> bool:
+        """Pour un module qui déclare « sends_mail » : autoriser (ou retirer) l'envoi automatique depuis SA page, avec la confirmation de Velora (le module ne peut pas s'autoriser lui-même sans elle). À appeler depuis
+        l'interface d'un événement. Rend l'état de l'autorisation après l'appel. Retirer l'autorisation ne demande aucune confirmation."""
+        from nicegui import ui
+        if self.id not in {m["id"] for m in discover() if m.get("sends_mail")}:
+            raise ValueError("Ce module ne déclare pas pouvoir envoyer des mails.")
+        if not on:
+            set_send_allowed(self.id, False)
+            ui.notify("Envoi automatique retiré : ce module ne prépare plus que des brouillons.", type="positive")
+            return False
+        from mailia import outgoing
+        with ui.dialog() as dlg, ui.card().style("max-width:520px"):
+            ui.label(f"Autoriser « {self.name} » à envoyer des mails ?").classes("text-h6")
+            ui.label("Le module pourra mettre en file d'envoi, sans que vous les releviez, les brouillons qu'il a lui-même préparés. Chaque message garde le délai d'annulation "
+                     f"de Velora ({outgoing.undo_delay()} s) et apparaît dans la file d'envoi, où vous pouvez l'annuler ; au plus {SEND_CAP_DEFAULT} envois par jour. "
+                     "Il ne peut jamais envoyer un brouillon qu'il n'a pas préparé.").classes("text-body2")
+            with ui.row().classes("justify-end w-full gap-2"):
+                ui.button("Annuler", on_click=lambda: dlg.submit(False)).props("flat no-caps")
+                ui.button("Autoriser", on_click=lambda: dlg.submit(True)).props("unelevated no-caps color=negative").mark("module-send-confirm")
+        if await dlg:
+            set_send_allowed(self.id, True)
+            ui.notify("Envoi automatique autorisé pour ce module.", type="warning")
         return self.id in send_allowed_ids()
 
     def send_draft(self, draft_id: str, delay_seconds: int = 0) -> str:

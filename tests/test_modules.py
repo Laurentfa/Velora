@@ -895,3 +895,43 @@ def test_a_module_can_read_save_and_delete_templates(mod_dir) -> None:
     api.delete_template(tid)  # déjà supprimé : sans effet
     with pytest.raises(ValueError):
         api.read_template(tid)
+
+
+async def test_a_module_can_ask_for_its_own_send_authorization_with_velora_confirmation(mod_dir, user) -> None:
+    make(mod_dir, "mailer", "def register(api):\n    pass\n", sends_mail=True, send_control="module")
+    make(mod_dir, "quiet", "def register(api):\n    pass\n")
+    mailer = modules.ModuleAPI({"id": "mailer", "dir": mod_dir / "mailer", "name": "Mailer"})
+    quiet = modules.ModuleAPI({"id": "quiet", "dir": mod_dir / "quiet", "name": "Quiet"})
+    assert [m.get("send_control") for m in modules.discover() if m["id"] == "mailer"] == ["module"]
+    results = {}
+
+    @ui.page("/send")
+    def page():
+        async def go(api, on, key):
+            try:
+                results[key] = await api.ask_send_authorization(on)
+            except ValueError as e:
+                results[key] = str(e)
+        ui.button("autoriser", on_click=lambda: go(mailer, True, "on"))
+        ui.button("retirer", on_click=lambda: go(mailer, False, "off"))
+        ui.button("intrus", on_click=lambda: go(quiet, True, "quiet"))
+    try:
+        await user.open("/send")
+        user.find("intrus").click()
+        import asyncio
+        await asyncio.sleep(0.3)
+        assert "ne déclare pas" in results["quiet"] and "quiet" not in modules.send_allowed_ids()  # un module sans « sends_mail » ne peut pas
+        user.find("autoriser").click()
+        await user.should_see(marker="module-send-confirm")
+        assert "mailer" not in modules.send_allowed_ids(), "rien n'est autorisé avant la confirmation de Velora"
+        user.find(marker="module-send-confirm").click()
+        for _ in range(40):
+            if "on" in results:
+                break
+            await asyncio.sleep(0.05)
+        assert results["on"] is True and mailer.can_send()
+        user.find("retirer").click()
+        await asyncio.sleep(0.3)
+        assert results["off"] is False and not mailer.can_send()
+    finally:
+        modules.set_send_allowed("mailer", False)

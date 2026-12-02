@@ -97,7 +97,10 @@ def modules_settings() -> None:
                     if not info.get("error") and (info["id"] in tile_order.hidden() or any(d["module"] == info["id"] for d in modules.views.values())):  # un module sans tuile n'a rien à masquer
                         ui.checkbox("Afficher la tuile dans la colonne de gauche", value=info["id"] not in tile_order.hidden(),
                                     on_change=lambda e, i=info["id"]: toggle_tile(i, not bool(e.value))).props("dense").classes("text-caption text-grey").style("padding-left:40px").mark(f"module-tile-{info['id']}")
-                    if info.get("sends_mail") and not info.get("error"):  # le module déclare pouvoir mettre des mails en file d'envoi : autorisation distincte, éteinte par défaut
+                    if info.get("sends_mail") and info.get("send_control") == "module" and not info.get("error"):  # le module règle lui-même l'autorisation, dans sa page (visible aussi par ses postes clients)
+                        ui.label("L'autorisation d'envoi automatique se règle dans la page de ce module (état actuel : " + ("autorisé" if info["id"] in modules.send_allowed_ids() else "non autorisé") + ").").classes(
+                            "text-caption text-grey").style("padding-left:40px")
+                    elif info.get("sends_mail") and not info.get("error"):  # le module déclare pouvoir mettre des mails en file d'envoi : autorisation distincte, éteinte par défaut
                         with ui.row().classes("items-center gap-2 w-full no-wrap").style("padding-left:40px"):
                             ui.switch("Autoriser l'envoi automatique de mails", value=info["id"] in modules.send_allowed_ids(),
                                       on_change=lambda e, i=info: ask_send(i, bool(e.value))).props("dense color=negative keep-color").style("color:#b3261e;font-weight:600").mark(f"module-send-{info['id']}")
