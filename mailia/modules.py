@@ -726,7 +726,7 @@ class ModuleAPI:
         return await run.io_bound(fn, *args)
 
 
-on_change = lambda: None  # posé par l'interface : redessine la barre latérale et le message affiché quand un module apparaît ou disparaît
+on_change = lambda mid=None: None  # posé par l'interface : redessine la barre latérale et le message affiché quand un module apparaît, disparaît ou est rechargé (mid : celui-ci)
 
 
 def unload(mid: str) -> None:
@@ -802,7 +802,7 @@ def apply(mid: str | None = None) -> None:
             if info:
                 _load(info)
     try:
-        on_change()
+        on_change(mid)
     except Exception:  # noqa: BLE001 — l'interface n'est peut-être pas affichée
         log.debug("rafraîchissement après changement de module impossible", exc_info=True)
 

@@ -2244,13 +2244,31 @@ async def index_page() -> None:
       emitEvent('uiready', {origin: performance.timeOrigin, dcl: n.domContentLoadedEventEnd || 0, load: n.loadEventEnd || 0, now: performance.now()}); }))""")
     page_client = ui.context.client
 
-    def modules_changed() -> None:  # un module vient d'apparaître ou de disparaître : barre latérale et message affiché sont redessinés
+    async def refresh_open_module(mid: str) -> None:
+        """Le module dont la page est ouverte vient d'être rechargé (mise à jour) : la page se redessine toute seule, sauf si vous êtes en train de saisir quelque chose (champ actif ou fenêtre ouverte) : un simple
+        message vous prévient alors, pour ne jamais effacer une saisie."""
+        busy = True
+        try:
+            busy = bool(await page_client.run_javascript(
+                "(()=>{const a=document.activeElement;return !!document.querySelector('.q-dialog')||!!(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable));})()", timeout=3))
+        except Exception:  # noqa: BLE001 — pas de réponse de la page : on ne touche à rien
+            pass
+        with page_client:
+            if busy:
+                ui.notify("Ce module vient d'être mis à jour : rouvrez sa page (ou changez de page puis revenez) pour voir la nouvelle version.", type="info")
+                return
+            box.refresh_title()  # (la version affichée à droite du titre)
+            await box.reload(force=True)
+
+    def modules_changed(mid: str | None = None) -> None:  # un module vient d'apparaître, de disparaître ou d'être rechargé : barre latérale et message affichés sont redessinés
         if page_client.id not in Client.instances:  # la fenêtre qui avait posé ce rappel est fermée
             return
         if box.view not in VIEWS:
             box.view = "inbox"
         box.side.refresh()
         box.reader.refresh()
+        if mid and box.view in modules.views and modules.views[box.view]["module"] == mid:  # la page ouverte est celle de ce module
+            background_tasks.create(refresh_open_module(mid))
     modules.on_change = modules_changed
     ui.timer(3, box.tick)
     ui.timer(5, box.autosave)

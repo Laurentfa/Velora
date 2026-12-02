@@ -219,7 +219,7 @@ def test_a_module_can_be_enabled_and_removed_without_restarting(mod_dir, monkeyp
     make(mod_dir, "alpha", "def register(api):\n    api.add_view('v', 'Alpha', 'star', lambda a: None)\n    api.add_reader_widget(lambda a, m, msg: None)\n    api.provide('s', lambda: 1)\n")
     db.kv_set("modules_on", "1")
     seen = []
-    monkeypatch.setattr(modules, "on_change", lambda: seen.append(1))
+    monkeypatch.setattr(modules, "on_change", lambda *a: seen.append(1))
     modules.apply("alpha")  # pas activé : rien ne se charge
     assert not modules.views and not modules.slots["reader"] and seen == [1]
     modules.set_enabled("alpha", True)
@@ -974,3 +974,54 @@ def test_a_module_that_controls_its_own_send_authorization_can_set_it_for_a_remo
             assert not api(other).can_send()
     finally:
         modules.set_send_allowed("mailer", False)
+
+
+async def test_an_updated_module_redraws_its_open_page_unless_you_are_typing(user, monkeypatch, mod_dir) -> None:
+    """Après la mise à jour d'un module dont la page est ouverte : la page se redessine (et la version du titre suit) ; si un champ est actif ou une fenêtre ouverte, un message prévient et rien n'est effacé."""
+    import asyncio
+    from nicegui import Client
+    built: list = []
+    make(mod_dir, "vivant", "def register(api):\n    api.add_view('v', 'Vivant', 'V', lambda api: BUILT.append(1) or None)\n", version="1.0")
+    modules.set_enabled("vivant", True)
+    db.kv_set("modules_on", "1")
+    import builtins
+    monkeypatch.setattr(builtins, "BUILT", built, raising=False)
+    modules.load_all()
+    seen: list = []
+    init = main.Mailbox.__init__
+    monkeypatch.setattr(main.Mailbox, "__init__", lambda self, *a, **k: (init(self, *a, **k), seen.append(self))[0])
+    ui.page("/")(main.index_page)
+    await user.open("/")
+    box = seen[-1]
+    await box.go("mod_vivant_v", "", "")
+    await asyncio.sleep(0.5)
+    n0 = len(built)
+    assert n0 >= 1 and box.title_version.text == "v1.0"
+    # mise à jour pendant que rien n'est saisi : la page se redessine, avec la nouvelle version
+    answers = {"busy": False}
+
+    def fake_js(self, code, *a, **k):
+        fut = asyncio.get_running_loop().create_future()  # (attendu ou non : pas d'avertissement)
+        fut.set_result(answers["busy"])
+        return fut
+    monkeypatch.setattr(Client, "run_javascript", fake_js)
+    (mod_dir / "vivant" / "module.json").write_text(json.dumps({"name": "Vivant", "version": "1.1", "api": 1}), encoding="utf-8")
+    modules.apply("vivant")
+    await asyncio.sleep(0.8)
+    assert len(built) > n0 and box.title_version.text == "v1.1", (len(built), n0, box.title_version.text)
+    # mise à jour pendant une saisie (champ actif ou fenêtre ouverte) : rien n'est redessiné, un message prévient
+    n1 = len(built)
+    answers["busy"] = True
+    (mod_dir / "vivant" / "module.json").write_text(json.dumps({"name": "Vivant", "version": "1.2", "api": 1}), encoding="utf-8")
+    modules.apply("vivant")
+    await asyncio.sleep(0.8)
+    assert len(built) == n1, "saisie en cours : la page n'est pas redessinée"
+    await user.should_see("Ce module vient d'être mis à jour")
+    # un autre module rechargé ne touche pas à la page ouverte
+    answers["busy"] = False
+    make(mod_dir, "autre", "def register(api):\n    pass\n")
+    modules.set_enabled("autre", True)
+    n2 = len(built)
+    modules.apply("autre")
+    await asyncio.sleep(0.6)
+    assert len(built) == n2
