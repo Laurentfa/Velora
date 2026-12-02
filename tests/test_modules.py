@@ -825,3 +825,17 @@ def test_module_api_ai_ask(monkeypatch) -> None:
     with pytest.raises(ValueError) as e:
         api.ai_ask("s", "u")
     assert "secret interne" not in str(e.value)  # jamais le détail d'une erreur interne
+
+
+def test_a_module_can_list_and_fill_the_users_templates(mod_dir) -> None:
+    api = modules.ModuleAPI({"id": "m", "dir": mod_dir, "name": "M"})
+    tid = db.template_save(None, "Nouveau patient", "Patient {{nom}} {{inconnue}}", "<p>Bonjour,</p><p>{{nom}} né le {{naissance}}</p>{{tableau}}", "sec@x.fr", "cc@x.fr", "")
+    assert {"id": str(tid), "name": "Nouveau patient"} in api.list_templates()
+    out = api.render_template(str(tid), {"nom": "<b>DUPONT</b>", "naissance": ""}, {"tableau": "<table><tr><td>ok</td></tr></table>"})
+    assert "&lt;b&gt;DUPONT&lt;/b&gt;" in out["html"] and "<b>DUPONT" not in out["html"]  # texte échappé
+    assert "né le </p>" in out["html"] and "<table><tr><td>ok</td></tr></table>" in out["html"]  # variable connue mais vide : disparaît ; HTML fourni : tel quel
+    assert out["subject"] == "Patient <b>DUPONT</b> {{inconnue}}"  # sujet en texte simple ; variable inconnue : visible
+    assert out["to"] == "sec@x.fr" and out["cc"] == "cc@x.fr" and out["bcc"] == ""
+    with pytest.raises(ValueError):
+        api.render_template("999999", {})
+    db.template_delete(tid)

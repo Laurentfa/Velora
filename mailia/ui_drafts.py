@@ -413,7 +413,7 @@ class DraftsMixin:
     async def manage_templates(self) -> None:
         with self.host, ui.dialog() as dlg, ui.card().style("width:820px;max-width:96vw"):
             ui.label("Mes modèles de réponse").classes("text-h6")
-            ui.label("Variables utilisables : {{prenom}} {{nom}} {{date}} {{objet}} (selon le message auquel vous répondez).").classes("text-caption text-grey")
+            ui.label("Variables utilisables : {{prenom}} {{nom}} {{date}} {{objet}} (selon le message auquel vous répondez). Un module qui s'en sert (ex. Photo vers mail) en propose d'autres : voir sa page.").classes("text-caption text-grey")
 
             @ui.refreshable
             def listing() -> None:
@@ -465,7 +465,10 @@ class DraftsMixin:
                 ui.button("Nouveau modèle", icon="add", on_click=lambda: edit(None)).props("outline no-caps dense")
                 ui.button("Fermer", on_click=dlg.close).props("flat no-caps")
         await dlg
-        self.reader.refresh()
+        try:
+            self.reader.refresh()  # absent quand le gestionnaire est ouvert depuis un module
+        except Exception:
+            pass
 
     def close_compose(self) -> None:
         self.compose = False

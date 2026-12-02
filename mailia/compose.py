@@ -195,6 +195,22 @@ def fill_template(html: str, m: dict | None = None) -> str:
     return re.sub(r"\{\{\s*(\w+)\s*\}\}", lambda x: _html.escape(values.get(x.group(1).lower()) or x.group(0)), html)
 
 
+def fill_values(html: str, values: dict, html_values: dict | None = None) -> str:
+    """Variables d'un modèle remplies par un module : {{nom}}… par `values` (texte, échappé), {{tableau}}… par `html_values` (HTML déjà sûr, inséré tel quel).
+    Une variable connue mais vide disparaît ; une variable inconnue reste visible (faute de frappe repérée à la relecture)."""
+    plain = {str(k).lower(): "" if v is None else str(v) for k, v in (values or {}).items()}
+    raw = {str(k).lower(): "" if v is None else str(v) for k, v in (html_values or {}).items()}
+
+    def sub(x):
+        k = x.group(1).lower()
+        if k in raw:
+            return raw[k]
+        if k in plain:
+            return _html.escape(plain[k])
+        return x.group(0)
+    return re.sub(r"\{\{\s*(\w+)\s*\}\}", sub, html or "")
+
+
 STARTER_TEMPLATES = [
     ("Accusé de réception", "", "<p>Bonjour {{prenom}},</p><p>Bien reçu, je prends en charge votre demande et je reviens vers vous rapidement.</p><p>Cordialement,</p>"),
     ("Demande de précisions", "", "<p>Bonjour {{prenom}},</p><p>Merci pour votre message. Pourriez-vous me préciser les points suivants afin que je puisse avancer :</p><ul><li>…</li><li>…</li></ul><p>Cordialement,</p>"),

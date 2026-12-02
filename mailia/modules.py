@@ -540,6 +540,28 @@ class ModuleAPI:
         await mb.go("drafts", "")
         await mb.resume_draft(draft_id)
 
+    def list_templates(self) -> list[dict]:
+        """Les modèles de message de l'utilisateur (ceux de « Gérer mes modèles ») : [{"id", "name"}]."""
+        from mailia import db
+        return [{"id": str(t["id"]), "name": t["name"]} for t in db.templates_list()]
+
+    def render_template(self, template_id: str, values: dict | None = None, html_values: dict | None = None) -> dict:
+        """Remplit un modèle de l'utilisateur : {{variable}} remplacée par `values` (texte, échappé) ou `html_values` (HTML déjà sûr, tel quel). Rend {"subject" (texte), "html", "to", "cc", "bcc"}
+        (adresses mémorisées avec le modèle, séparées par des virgules : à NE PAS utiliser sans l'accord de l'utilisateur pour un envoi). ValueError si le modèle n'existe plus."""
+        from mailia import compose, db
+        t = next((x for x in db.templates_list() if str(x["id"]) == str(template_id)), None)
+        if t is None:
+            raise ValueError("Modèle introuvable : choisissez-en un autre.")
+        subject = " ".join(__import__("html").unescape(re.sub(r"<[^>]+>", "", compose.fill_values(t["subject"] or "", values))).split())  # texte simple, sur une ligne
+        return {"subject": subject, "html": compose.fill_values(t["html"] or "", values, html_values), "to": t.get("to_addrs") or "", "cc": t.get("cc") or "", "bcc": t.get("bcc") or ""}
+
+    async def manage_templates(self) -> None:
+        """Ouvre « Mes modèles de réponse » (créer, modifier, supprimer) ; à appeler depuis l'interface. ValueError si la fenêtre de Velora n'est pas disponible."""
+        mb = current.get("mailbox")
+        if mb is None or not hasattr(mb, "manage_templates"):
+            raise ValueError("La fenêtre de Velora n'est pas disponible.")
+        await mb.manage_templates()
+
     def on_attachment(self, label: str, icon: str, extensions, fn) -> None:
         """(icon : nom d'icône Material, ex. "edit".) Ajoute un bouton à côté des pièces jointes reçues dont le nom finit par l'une des `extensions` (ex. (".pdf",)). Au clic, Velora télécharge la pièce jointe (jamais un fichier
         dangereux, 25 Mo au plus) et appelle fn(info, data) hors du fil de la fenêtre : info = {"name", "size", "type", "message_id", "account", "subject", "sender"}, data = octets. fn peut rendre
