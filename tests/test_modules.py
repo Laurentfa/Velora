@@ -879,3 +879,19 @@ async def test_a_template_created_from_the_manager_is_saved_and_listed(user, mon
         for t in db.templates_list():
             if t["name"] == "Modèle de test":
                 db.template_delete(t["id"])
+
+
+def test_a_module_can_read_save_and_delete_templates(mod_dir) -> None:
+    api = modules.ModuleAPI({"id": "m", "dir": mod_dir, "name": "M"})
+    with pytest.raises(ValueError):
+        api.save_template(None, "  ", "", "<p>x</p>")
+    tid = api.save_template(None, "Neuf", "Objet", "<p>Bonjour <script>alert(1)</script>{{nom}}</p>", "a@x.fr; pas une adresse", "", "")
+    t = api.read_template(tid)
+    assert t["name"] == "Neuf" and t["subject"] == "Objet" and "<script" not in t["html"] and "{{nom}}" in t["html"] and t["to"] == "a@x.fr"
+    assert api.save_template(tid, "Renommé", "O2", "<p>y</p>") == tid and api.read_template(tid)["name"] == "Renommé"
+    with pytest.raises(ValueError):
+        api.save_template("999999", "X", "", "")
+    api.delete_template(tid)
+    api.delete_template(tid)  # déjà supprimé : sans effet
+    with pytest.raises(ValueError):
+        api.read_template(tid)

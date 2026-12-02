@@ -551,6 +551,30 @@ class ModuleAPI:
         from mailia import db
         return [{"id": str(t["id"]), "name": t["name"]} for t in db.templates_list()]
 
+    def read_template(self, template_id: str) -> dict:
+        """Un modèle complet de l'utilisateur : {"id", "name", "subject", "html", "to", "cc", "bcc"}. ValueError s'il n'existe plus."""
+        from mailia import db
+        t = next((x for x in db.templates_list() if str(x["id"]) == str(template_id)), None)
+        if t is None:
+            raise ValueError("Modèle introuvable.")
+        return {"id": str(t["id"]), "name": t["name"], "subject": t["subject"] or "", "html": t["html"] or "", "to": t.get("to_addrs") or "", "cc": t.get("cc") or "", "bcc": t.get("bcc") or ""}
+
+    def save_template(self, template_id: str | None, name: str, subject: str, html: str, to: str = "", cc: str = "", bcc: str = "") -> str:
+        """Crée (template_id vide) ou modifie un modèle de l'utilisateur ; le texte est nettoyé comme tout message sortant, les adresses invalides sont écartées. Rend l'identifiant. ValueError : nom vide ou modèle disparu."""
+        from mailia import contacts_ui, db, htmlmail
+        if not (name or "").strip():
+            raise ValueError("Donnez un nom au modèle.")
+        if template_id and not any(str(x["id"]) == str(template_id) for x in db.templates_list()):
+            raise ValueError("Modèle introuvable.")
+        clean = lambda v: ", ".join(contacts_ui.split_addrs(v or ""))
+        return str(db.template_save(int(template_id) if template_id else None, name.strip()[:120], (subject or "")[:300], htmlmail.sanitize_outgoing(html or ""), clean(to), clean(cc), clean(bcc)))
+
+    def delete_template(self, template_id: str) -> None:
+        """Supprime un modèle de l'utilisateur (sans effet s'il n'existe plus)."""
+        from mailia import db
+        if str(template_id).isdigit():
+            db.template_delete(int(template_id))
+
     def render_template(self, template_id: str, values: dict | None = None, html_values: dict | None = None) -> dict:
         """Remplit un modèle de l'utilisateur : {{variable}} remplacée par `values` (texte, échappé) ou `html_values` (HTML déjà sûr, tel quel). Rend {"subject" (texte), "html", "to", "cc", "bcc"}
         (adresses mémorisées avec le modèle, séparées par des virgules : à NE PAS utiliser sans l'accord de l'utilisateur pour un envoi). ValueError si le modèle n'existe plus."""
