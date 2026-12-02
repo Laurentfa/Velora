@@ -28,7 +28,7 @@ def mod_dir(tmp_path, monkeypatch):
     modules.views.clear()
     modules.status.clear()
     modules.slots["reader"].clear()
-    modules.slots["sent"].clear(); modules.slots["attachment"].clear()
+    modules.slots["sent"].clear(); modules.slots["attachment"].clear(); modules.slots["tplvars"].clear()
     modules.current["mailbox"] = None
     modules.services.clear()
     db.kv_set("modules_on", "0")
@@ -839,3 +839,12 @@ def test_a_module_can_list_and_fill_the_users_templates(mod_dir) -> None:
     with pytest.raises(ValueError):
         api.render_template("999999", {})
     db.template_delete(tid)
+
+
+def test_a_module_declares_the_variables_shown_in_the_template_editor(mod_dir) -> None:
+    api = modules.ModuleAPI({"id": "m", "dir": mod_dir, "name": "Mon module"})
+    api.template_variables([("patient", "nom")], [("tableau", "tableau")])
+    api.template_variables([("patient", "nom"), ("iah", "IAH")], [("tableau", "tableau")])  # un nouvel appel remplace le précédent
+    assert modules.slots["tplvars"] == [{"module": "m", "title": "Mon module", "vars": [("patient", "nom"), ("iah", "IAH")], "html_vars": [("tableau", "tableau")]}]
+    modules.unload("m")
+    assert modules.slots["tplvars"] == []

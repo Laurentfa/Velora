@@ -450,7 +450,17 @@ class DraftsMixin:
                             contacts_ui.recipients_field("Cci", rc, "bcc", opts)
                     ui.label("Ces adresses s'ajoutent à celles du message quand vous utilisez le modèle, sans les remplacer.").classes("text-caption text-grey")
                     box = {"html": (t or {}).get("html", "<p><br></p>")}
-                    make_editor(box["html"], lambda e: box.__setitem__("html", e.value or ""), "200px")
+                    from mailia import modules
+                    tags = [("Réponse", [("prenom", "prénom de l'interlocuteur"), ("nom", "nom de l'interlocuteur"), ("date", "date du jour"), ("objet", "objet du message")])]
+                    tags += [(g["title"], g["vars"] + g["html_vars"]) for g in modules.slots["tplvars"] if g["vars"] or g["html_vars"]]
+                    ed_box = {}
+                    ui.label("Cliquez sur une variable pour l'insérer dans le texte (à l'endroit du curseur) :").classes("text-caption text-grey")
+                    for title, items in tags:
+                        with ui.row().classes("w-full items-center gap-1").style("flex-wrap:wrap"):
+                            ui.label(title + " :").classes("text-caption").style("font-weight:600")
+                            for name, label in items:
+                                ui.button("{{" + name + "}}", on_click=lambda _, n=name: ui.run_javascript(f"mailiaInsert({json.dumps(ed_box['e'].html_id)}, {json.dumps('{{' + n + '}}')})")).props("flat dense no-caps size=sm color=primary").tooltip(label)
+                    ed_box["e"] = make_editor(box["html"], lambda e: box.__setitem__("html", e.value or ""), "200px")
                     with ui.row().classes("justify-end w-full"):
                         ui.button("Annuler", on_click=lambda: ed.submit(False)).props("flat no-caps")
                         ui.button("Enregistrer", on_click=lambda: ed.submit(True)).props("unelevated no-caps color=primary")

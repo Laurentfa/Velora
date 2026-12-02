@@ -39,7 +39,7 @@ busy_tasks: dict[int, dict] = {}  # opérations longues en cours déclarées par
 _busy_lock = threading.Lock()
 _busy_counter = itertools.count(1)
 BUSY_MAX_SECONDS = 4 * 3600  # une déclaration oubliée ne bloque pas les mises à jour plus longtemps que cela
-slots: dict[str, list] = {"reader": [], "hover": [], "sent": [], "attachment": []}  # emplacements dans l'interface : "reader" = sous les réponses rapides d'un message ; "sent" = après l'envoi d'un message
+slots: dict[str, list] = {"reader": [], "hover": [], "sent": [], "attachment": [], "tplvars": []}  # emplacements dans l'interface : "reader" = sous les réponses rapides d'un message ; "sent" = après l'envoi d'un message
 status: dict[str, str] = {}   # identifiant de module -> "ok" ou message d'erreur
 
 
@@ -539,6 +539,12 @@ class ModuleAPI:
             raise ValueError("La fenêtre de Velora n'est pas disponible.")
         await mb.go("drafts", "")
         await mb.resume_draft(draft_id)
+
+    def template_variables(self, variables: list, html_variables: list | None = None) -> None:
+        """Déclare les variables {{nom}} que ce module sait remplir dans un modèle : Velora les propose en un clic dans l'éditeur de modèles (« Gérer mes modèles »).
+        variables : [(nom, libellé)] (texte simple) ; html_variables : [(nom, libellé)] (HTML fourni par le module, ex. un tableau)."""
+        slots["tplvars"][:] = [x for x in slots["tplvars"] if x["module"] != self.id]
+        slots["tplvars"].append({"module": self.id, "title": self.name, "vars": [(str(n), str(l)) for n, l in variables], "html_vars": [(str(n), str(l)) for n, l in (html_variables or [])]})
 
     def list_templates(self) -> list[dict]:
         """Les modèles de message de l'utilisateur (ceux de « Gérer mes modèles ») : [{"id", "name"}]."""
