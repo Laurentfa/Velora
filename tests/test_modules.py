@@ -453,6 +453,7 @@ async def test_a_module_view_takes_the_width_of_the_list_and_the_reader_and_a_ma
     assert any("'wide-view', false" in c for c in calls)  # une vue de mails : colonnes habituelles
     from mailia.ui_assets import CSS
     assert "html.wide-view .readercol" in CSS and "@media (min-width:1024px)" in CSS  # seulement sur grand écran : le téléphone garde sa mise en page
+    assert "html.wide-view .lhead{height:auto" in CSS  # bandeau du titre compact pour toute page de module, sans attendre qu'un module le demande
 
 
 # ---------- courrier : un module prépare des brouillons, ne les envoie jamais, et est prévenu quand l'utilisateur envoie ----------

@@ -302,6 +302,7 @@ html.s-hide .sidehidebtn{display:none}
 @media (min-width:1024px){
   html.wide-view .root{grid-template-columns:var(--w-side,240px) minmax(0,1fr)}
   html.wide-view .readercol,html.wide-view .resizer.r2{display:none}
+  html.wide-view .lhead{height:auto;min-height:0;padding:14px 14px 10px}  /* bandeau du titre d'une page de module : compact dès l'ouverture (avant, quatre modules ne le posaient qu'à l'ouverture de leur propre page) */
   html.wide-view.s-hide .root{grid-template-columns:0 minmax(0,1fr)}
   html.wide-view.s-hide.s-peek .root{grid-template-columns:var(--w-side,240px) minmax(0,1fr)}
 }
