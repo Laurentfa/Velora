@@ -848,3 +848,33 @@ def test_a_module_declares_the_variables_shown_in_the_template_editor(mod_dir) -
     assert modules.slots["tplvars"] == [{"module": "m", "title": "Mon module", "vars": [("patient", "nom"), ("iah", "IAH")], "html_vars": [("tableau", "tableau")]}]
     modules.unload("m")
     assert modules.slots["tplvars"] == []
+
+
+async def test_a_template_created_from_the_manager_is_saved_and_listed(user, monkeypatch) -> None:
+    """Création d'un modèle depuis « Gérer mes modèles », avec les variables d'un module affichées dans l'éditeur (régression : un nom de variable écrasait le champ « Nom »)."""
+    import asyncio
+    monkeypatch.setattr(sync, "run_cycle", lambda: None)
+    ui.page("/")(main.index_page)
+    seen = []
+    real = main.Mailbox.__init__
+    monkeypatch.setattr(main.Mailbox, "__init__", lambda self, *a, **k: (real(self, *a, **k), seen.append(self))[0])
+    modules.slots["tplvars"].append({"module": "m", "title": "Mon module", "vars": [("patient", "nom")], "html_vars": [("tableau", "tableau")]})
+    try:
+        await user.open("/")
+        asyncio.get_running_loop().create_task(seen[-1].manage_templates())
+        await user.should_see(marker="tpl-new")
+        user.find(marker="tpl-new").click()
+        await user.should_see("{{patient}}")
+        await user.should_see("{{tableau}}")
+        user.find(marker="tpl-name").type("Modèle de test")
+        user.find(marker="tpl-save").click()
+        for _ in range(40):  # l'enregistrement se fait dans la tâche de la boîte de dialogue
+            if any(t["name"] == "Modèle de test" for t in db.templates_list()):
+                break
+            await asyncio.sleep(0.05)
+        assert any(t["name"] == "Modèle de test" for t in db.templates_list())
+    finally:
+        modules.slots["tplvars"].clear()
+        for t in db.templates_list():
+            if t["name"] == "Modèle de test":
+                db.template_delete(t["id"])

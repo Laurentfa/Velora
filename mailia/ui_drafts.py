@@ -438,7 +438,7 @@ class DraftsMixin:
             async def edit(t: dict | None) -> None:
                 with ui.dialog() as ed, ui.card().style("width:880px;max-width:96vw"):
                     ui.label("Modifier le modèle" if t else "Nouveau modèle").classes("text-h6")
-                    name = ui.input("Nom du modèle", value=(t or {}).get("name", "")).props("outlined dense stack-label").classes("w-full")
+                    name = ui.input("Nom du modèle", value=(t or {}).get("name", "")).props("outlined dense stack-label").classes("w-full").mark("tpl-name")
                     subj = ui.input("Objet (facultatif)", value=(t or {}).get("subject", "")).props("outlined dense stack-label").classes("w-full")
                     rc = {"to": (t or {}).get("to_addrs", "") or "", "cc": (t or {}).get("cc", "") or "", "bcc": (t or {}).get("bcc", "") or ""}
                     opts = contacts_ui.recipient_options()  # mêmes suggestions (contacts, groupes, favoris) que dans la rédaction d'un message
@@ -455,15 +455,15 @@ class DraftsMixin:
                     tags += [(g["title"], g["vars"] + g["html_vars"]) for g in modules.slots["tplvars"] if g["vars"] or g["html_vars"]]
                     ed_box = {}
                     ui.label("Cliquez sur une variable pour l'insérer dans le texte (à l'endroit du curseur) :").classes("text-caption text-grey")
-                    for title, items in tags:
+                    for group, items in tags:
                         with ui.row().classes("w-full items-center gap-1").style("flex-wrap:wrap"):
-                            ui.label(title + " :").classes("text-caption").style("font-weight:600")
-                            for name, label in items:
-                                ui.button("{{" + name + "}}", on_click=lambda _, n=name: ui.run_javascript(f"mailiaInsert({json.dumps(ed_box['e'].html_id)}, {json.dumps('{{' + n + '}}')})")).props("flat dense no-caps size=sm color=primary").tooltip(label)
+                            ui.label(group + " :").classes("text-caption").style("font-weight:600")
+                            for var, hint in items:  # (pas « name » : c'est le champ « Nom du modèle », lu plus bas)
+                                ui.button("{{" + var + "}}", on_click=lambda _, n=var: ui.run_javascript(f"mailiaInsert({json.dumps(ed_box['e'].html_id)}, {json.dumps('{{' + n + '}}')})")).props("flat dense no-caps size=sm color=primary").tooltip(hint)
                     ed_box["e"] = make_editor(box["html"], lambda e: box.__setitem__("html", e.value or ""), "200px")
                     with ui.row().classes("justify-end w-full"):
                         ui.button("Annuler", on_click=lambda: ed.submit(False)).props("flat no-caps")
-                        ui.button("Enregistrer", on_click=lambda: ed.submit(True)).props("unelevated no-caps color=primary")
+                        ui.button("Enregistrer", on_click=lambda: ed.submit(True)).props("unelevated no-caps color=primary").mark("tpl-save")
                 if await ed and name.value.strip():
                     clean = lambda v: ", ".join(contacts_ui.split_addrs(v or ""))  # adresses valides seulement, sans doublons
                     db.template_save((t or {}).get("id"), name.value.strip(), subj.value or "", htmlmail.sanitize_outgoing(box["html"]),
@@ -472,7 +472,7 @@ class DraftsMixin:
 
             listing()
             with ui.row().classes("justify-between w-full"):
-                ui.button("Nouveau modèle", icon="add", on_click=lambda: edit(None)).props("outline no-caps dense")
+                ui.button("Nouveau modèle", icon="add", on_click=lambda: edit(None)).props("outline no-caps dense").mark("tpl-new")
                 ui.button("Fermer", on_click=dlg.close).props("flat no-caps")
         await dlg
         try:
