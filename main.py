@@ -244,9 +244,10 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                 self.side()
             with ui.column().classes("listcol gap-0"):
                 with ui.column().classes("lhead gap-1"):
-                    with ui.row().classes("items-center no-wrap gap-2"):
+                    with ui.row().classes("items-center no-wrap gap-2 w-full"):
                         self.title_icon = ui.html("", sanitize=False).style("display:none")  # icône devant le titre (brief du jour)
                         self.title = ui.label().classes("title")
+                        self.title_version = ui.label().classes("text-caption text-grey").style("margin-left:auto;white-space:nowrap")  # version du module, à droite du titre (pages de modules seulement)
                     self.subtitle = ui.label().classes("subtitle")  # sous le titre du brief : la date et ce qui attend
                     self.ephem = ui.html("", sanitize=False)  # puis l'éphéméride : lune, lever et coucher du soleil
                     self.search_row = ui.row().classes("w-full items-center no-wrap gap-1")
@@ -589,6 +590,8 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                             + (" · recherche sur le serveur…" if self.remote_busy else ""))
         self.search_row.set_visibility(self.view not in NOLIST_VIEWS)
         self.set_wide(self.view in modules.views)  # la vue d'un module prend la largeur de la liste et du panneau de lecture (vide à ce moment-là)
+        ver = modules.version_of(modules.views[self.view]["module"]) if self.view in modules.views else ""
+        self.title_version.set_text(f"v{ver}" if ver else "")  # le nom du module est dans le titre : la page du module ne le répète pas
         brief = self.view == "brief"
         self.title_icon.set_content(icons.svg("sparkle", 24) if brief else "")
         self.title_icon.style("display:flex;color:var(--accent)" if brief else "display:none")

@@ -54,6 +54,14 @@ def enabled_ids() -> set[str]:
         return set()
 
 
+def version_of(mid: str) -> str:
+    """La version d'un module (celle de son module.json), « » si elle est inconnue."""
+    try:
+        return str(json.loads((DIR / mid / "module.json").read_text(encoding="utf-8")).get("version") or "")
+    except (OSError, ValueError):
+        return ""
+
+
 def set_enabled(mid: str, on: bool) -> None:
     ids = enabled_ids()
     ids.add(mid) if on else ids.discard(mid)
