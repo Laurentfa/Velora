@@ -72,11 +72,10 @@ def set_compact(on: bool) -> None:
     ui.run_javascript(f"document.body.classList.toggle('compact', {'true' if on else 'false'})")
 
 
-def summaries() -> bool:
-    """Le résumé de l'IA est-il montré (carte du message et liste) ? Oui tant que le réglage n'a pas été éteint ; l'analyse continue dans les deux cas."""
-    return db.kv_get("show_summaries") != "0"
+def thread_summary() -> bool:
+    """Le résumé d'une conversation est-il fait et montré à l'ouverture (carte « Résumé de la conversation ») ? Oui tant que le réglage n'a pas été éteint ; éteint, le bouton « Résumer la conversation » reste disponible."""
+    return db.kv_get("thread_summary") != "0"
 
 
-def set_summaries(on: bool) -> None:
-    db.kv_set("show_summaries", "1" if on else "0")
-    ui.run_javascript(f"document.body.classList.toggle('nosummary', {'false' if on else 'true'})")
+def set_thread_summary(on: bool) -> None:
+    db.kv_set("thread_summary", "1" if on else "0")

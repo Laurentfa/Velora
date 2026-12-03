@@ -1003,12 +1003,11 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                 if use_ai and m["summary"]:
                     with ui.element("div").classes("aicard"):
                         with ui.row().classes("w-full items-center no-wrap"):
-                            ui.label("✦ Résumé IA" if ui_zoom.summaries() else "✦ IA").classes("tag col")
+                            ui.label("✦ Résumé IA").classes("tag col")
                             ui.button(f"Classé : {CAT.get(m['category'], m['category'] or '?')}", icon="edit",
                                       on_click=lambda: self.category_dialog(m)).props("flat dense no-caps size=sm color=primary").tooltip(
                                 "Ce n'est pas la bonne catégorie ? Corrigez-la")
-                        if ui_zoom.summaries():  # réglage « Afficher le résumé de l'IA » (Paramètres › Affichage) : éteint, la carte garde la catégorie et les suggestions
-                            ui.label(m["summary"]).classes("q-mt-xs")
+                        ui.label(m["summary"]).classes("q-mt-xs")
                         if security.assess(m)["level"]:  # message suspect : jamais « Archiver » ou « Répondre », on conseille la prudence
                             ui.label("Suggestion : ne cliquer sur rien, vérifier l'expéditeur ou signaler comme indésirable").classes("sub")
                         elif m["suggested"]:
@@ -1307,8 +1306,9 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
         with ui.scroll_area().classes("rbody"):
             with ui.column().classes("rcontent"):
                 if config.ai_enabled():
+                    auto = ui_zoom.thread_summary()  # Paramètres › Affichage : éteint, aucune carte ni appel à l'IA à l'ouverture ; seul un résumé demandé par le bouton « Résumer la conversation » s'affiche
                     summary = self.tsum.get(cur["ckey"])
-                    cached = db.kv_get(f"thread_sum:{cur['ckey']}")
+                    cached = db.kv_get(f"thread_sum:{cur['ckey']}") if auto else None
                     if not summary and cached and cached.split("\n", 1)[0] == str(len(th)):
                         summary = cached.split("\n", 1)[1]
                     self.has_summary = bool(summary)
@@ -1316,7 +1316,7 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                         with ui.element("div").classes("aicard"):
                             ui.label("✦ Résumé de la conversation").classes("tag")
                             ui.label(summary).classes("q-mt-xs")
-                    elif len(th) >= AUTO_SUMMARY_MIN and cur["ckey"] not in self.tsum_tried:  # conversation d'au moins 3 mails : résumé automatique (une seule tentative, mis en cache ensuite)
+                    elif auto and len(th) >= AUTO_SUMMARY_MIN and cur["ckey"] not in self.tsum_tried:  # conversation d'au moins 3 mails : résumé automatique (une seule tentative, mis en cache ensuite)
                         self.tsum_tried.add(cur["ckey"])
                         background_tasks.create(self.auto_summarize_thread(cur["ckey"]))
                         with ui.element("div").classes("aicard"):
@@ -2252,8 +2252,6 @@ async def index_page() -> None:
     ui.add_css(CSS)
     if ui_zoom.compact():  # liste compacte : une classe sur la page, que le CSS exploite
         ui.query("body").classes(add="compact")
-    if not ui_zoom.summaries():  # résumé de l'IA masqué dans la liste (la carte du message est réglée dans le lecteur)
-        ui.query("body").classes(add="nosummary")
     if SERVER_MODE and not app.storage.user.get("ok"):
         with ui.card().classes("absolute-center"):
             ui.label("Velora").classes("text-h5")

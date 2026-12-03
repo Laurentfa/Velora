@@ -76,32 +76,3 @@ def test_attachment_preview_frame_follows_the_app_theme():
     from mailia import ui_files
     src = inspect.getsource(ui_files)
     assert 'classes("pvframe")' in src and "background:#fff" not in src.split("pvframe")[1].split("\n")[0]  # plus de fond blanc imposé
-
-
-async def test_summary_switch_hides_the_summary_but_keeps_the_ai_card(user: User, mailbox) -> None:
-    """Réglage « Afficher le résumé de l'IA » éteint : plus de résumé dans la carte du message (la ligne de la liste est cachée par le CSS) ; la catégorie et le reste de l'IA restent."""
-    import asyncio
-    summary = "Marie demande la validation du devis."
-
-    def count() -> int:
-        return len([e for e in user.client.elements.values() if isinstance(e, ui.label) and not e.is_deleted and str(e.text) == summary])
-
-    async def open_the_message() -> None:
-        for _ in range(100):  # la liste se dessine un peu après la page : sur un ordinateur lent (Windows), on attend la ligne au lieu de cliquer dans le vide
-            if any("row-testbox|INBOX|1" in getattr(e, "_markers", []) and not e.is_deleted for e in user.client.elements.values()):
-                break
-            await asyncio.sleep(0.1)
-        user.find(marker="row-testbox|INBOX|1").click()
-        await user.should_see("Classé :", retries=50)
-    db.kv_set("show_summaries", "1")
-    await user.open("/")
-    await open_the_message()
-    assert count() == 2, "réglage allumé : le résumé est dans la liste et dans la carte du message"
-    await user.should_see("✦ Résumé IA")
-    db.kv_set("show_summaries", "0")
-    await user.open("/")
-    await user.should_see("Brief du jour")  # le reste de l'IA est là
-    await open_the_message()  # la carte garde la catégorie
-    await user.should_not_see("✦ Résumé IA")
-    assert count() == 1, "réglage éteint : plus de résumé dans la carte du message"
-    db.kv_set("show_summaries", "1")

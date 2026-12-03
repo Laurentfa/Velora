@@ -319,10 +319,10 @@ def _tab_aff(f) -> None:
     ui.switch("Liste de mails compacte (plus de mails à l'écran)", value=ui_zoom.compact(),
               on_change=lambda e: ui_zoom.set_compact(bool(e.value))).props("dense").classes("q-mt-sm").mark("density-switch")
     ui.label("Une ligne par mail : expéditeur, objet et date, sans résumé de l'IA ni pastilles (sauf « Urgent »). Les actions apparaissent au survol.").classes("text-caption text-grey")
-    ui.switch("Afficher le résumé de l'IA (dans le message et dans la liste)", value=ui_zoom.summaries(),
-              on_change=lambda e: ui_zoom.set_summaries(bool(e.value))).props("dense").classes("q-mt-sm").mark("summary-switch")
-    ui.label("Éteint : le message ne montre plus le résumé (la catégorie et les suggestions restent) et la liste n'affiche plus le résumé sous l'objet. L'analyse continue : tri, priorités et brief ne changent pas, "
-             "et cela ne coûte rien de moins.").classes("text-caption text-grey")
+    ui.switch("Résumer automatiquement les conversations", value=ui_zoom.thread_summary(),
+              on_change=lambda e: ui_zoom.set_thread_summary(bool(e.value))).props("dense").classes("q-mt-sm").mark("thread-summary-switch")
+    ui.label("Éteint : plus de carte « Résumé de la conversation » à l'ouverture d'une conversation, et plus d'appel à l'IA pour la produire. Le bouton « Résumer la conversation » reste disponible à la demande. "
+             "Les résumés des mails dans la liste ne changent pas.").classes("text-caption text-grey")
     ui.switch("Regrouper les mails en conversations").bind_value(f, "CONVERSATIONS")
     ui.label("Un seul élément par échange (avec le nombre de messages), les messages envoyés inclus.").classes("text-caption text-grey")
 

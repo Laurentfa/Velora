@@ -133,29 +133,29 @@ def test_settings_tab_list_scrolls_natively_without_quasar_arrows():
     assert ".settings-tabs .q-tabs__content{overflow-y:auto!important" in CSS  # défilement natif : molette, pavé tactile, barre fine
 
 
-def test_summaries_are_shown_unless_turned_off():
-    assert ui_zoom.summaries(), "par défaut : le résumé est montré"
-    db.kv_set("show_summaries", "0")
-    assert not ui_zoom.summaries()
-    db.kv_set("show_summaries", "1")
-    assert ui_zoom.summaries()
+def test_thread_summary_is_on_unless_turned_off():
+    assert ui_zoom.thread_summary(), "par défaut : les conversations sont résumées"
+    ui_zoom.set_thread_summary(False)
+    assert db.kv_get("thread_summary") == "0" and not ui_zoom.thread_summary()
+    ui_zoom.set_thread_summary(True)
+    assert ui_zoom.thread_summary()
 
 
-def test_nosummary_css_rule_exists():
+def test_the_list_summary_css_is_untouched():
     from mailia.ui_assets import CSS
-    assert "body.nosummary .mrow .sum:not(.snip)" in CSS  # le résumé de la liste disparaît, l'extrait de recherche reste
+    assert "nosummary" not in CSS, "le résumé des mails de la liste n'a pas de réglage : seul celui des conversations en a un"
 
 
-async def test_settings_offer_the_summary_switch(user: User) -> None:
+async def test_settings_offer_the_conversation_summary_switch(user: User) -> None:
     @ui.page("/aff2")
     def page():
         _tab_aff({"CONVERSATIONS": True, "SIG_ON": True, "SIG_HTML": ""})
 
     await user.open("/aff2")
-    await user.should_see(marker="summary-switch")
-    sw = next(e for e in user.client.elements.values() if isinstance(e, ui.switch) and "résumé de l'IA" in str(e.text))
+    await user.should_see(marker="thread-summary-switch")
+    sw = next(e for e in user.client.elements.values() if isinstance(e, ui.switch) and "Résumer automatiquement les conversations" in str(e.text))
     assert sw.value is True
     sw.set_value(False)
-    assert db.kv_get("show_summaries") == "0" and not ui_zoom.summaries()
+    assert db.kv_get("thread_summary") == "0" and not ui_zoom.thread_summary()
     sw.set_value(True)
-    assert ui_zoom.summaries()
+    assert ui_zoom.thread_summary()

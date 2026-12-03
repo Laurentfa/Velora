@@ -1,4 +1,6 @@
 """Conversation : répondre ou transférer n'importe quel message, pas seulement le dernier."""
+import asyncio
+
 import pytest
 from conftest import add_message
 from nicegui import ui
@@ -189,6 +191,30 @@ async def test_a_conversation_is_summarised_on_opening_without_any_click(user, b
     await box[-1].open("testbox|INBOX|2")
     await user.should_see("Résumé de la conversation")
     await user.should_see("règlent le dossier X")
+
+
+async def test_with_the_setting_off_no_conversation_summary_and_no_ai_call(user, box, monkeypatch) -> None:
+    """« Résumer automatiquement les conversations » éteint : ni carte ni appel à l'IA à l'ouverture, même si un résumé était déjà en cache ; le bouton « Résumer la conversation » reste disponible."""
+    from mailia import db
+    calls: list = []
+    monkeypatch.setattr(ai, "summarize_thread", lambda ckey: calls.append(ckey) or "Alice, Bob et Carol règlent le dossier X.")
+    _thread()
+    db.kv_set("thread_sum:testbox|conv", "3\nRésumé déjà gardé en cache.")
+    db.kv_set("thread_summary", "0")
+    await user.open("/")
+    b = box[-1]
+    await b.open("testbox|INBOX|2")
+    await user.should_see("Dossier X")
+    await asyncio.sleep(0.5)
+    await user.should_not_see("Résumé de la conversation")
+    await user.should_not_see("Résumé déjà gardé en cache.")
+    assert calls == [], "aucun appel à l'IA à l'ouverture"
+    await b.summarize_thread()  # à la demande (bouton « Résumer la conversation »)
+    await user.should_see("Résumé de la conversation")
+    await user.should_see("règlent le dossier X")
+    assert calls == ["testbox|conv"]
+    # réglage rallumé : le résumé en cache redevient visible, la conversation est de nouveau résumée toute seule
+    db.kv_set("thread_summary", "1")
 
 
 async def test_a_single_message_gets_no_conversation_summary(user, box) -> None:
