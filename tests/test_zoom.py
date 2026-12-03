@@ -131,3 +131,31 @@ def test_settings_tab_list_scrolls_natively_without_quasar_arrows():
     from mailia.ui_assets import CSS
     assert ".settings-tabs .q-tabs__arrow{display:none!important}" in CSS  # plus de petites flèches
     assert ".settings-tabs .q-tabs__content{overflow-y:auto!important" in CSS  # défilement natif : molette, pavé tactile, barre fine
+
+
+def test_summaries_are_shown_unless_turned_off():
+    assert ui_zoom.summaries(), "par défaut : le résumé est montré"
+    db.kv_set("show_summaries", "0")
+    assert not ui_zoom.summaries()
+    db.kv_set("show_summaries", "1")
+    assert ui_zoom.summaries()
+
+
+def test_nosummary_css_rule_exists():
+    from mailia.ui_assets import CSS
+    assert "body.nosummary .mrow .sum:not(.snip)" in CSS  # le résumé de la liste disparaît, l'extrait de recherche reste
+
+
+async def test_settings_offer_the_summary_switch(user: User) -> None:
+    @ui.page("/aff2")
+    def page():
+        _tab_aff({"CONVERSATIONS": True, "SIG_ON": True, "SIG_HTML": ""})
+
+    await user.open("/aff2")
+    await user.should_see(marker="summary-switch")
+    sw = next(e for e in user.client.elements.values() if isinstance(e, ui.switch) and "résumé de l'IA" in str(e.text))
+    assert sw.value is True
+    sw.set_value(False)
+    assert db.kv_get("show_summaries") == "0" and not ui_zoom.summaries()
+    sw.set_value(True)
+    assert ui_zoom.summaries()

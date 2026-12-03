@@ -168,6 +168,7 @@ body.resizing iframe{pointer-events:none}
 body.compact .mrow{padding:5px 12px 5px 10px;gap:8px}
 body.compact .mrow .dot{margin-top:5px}
 body.compact .mrow .sum:not(.snip){display:none}
+body.nosummary .mrow .sum:not(.snip){display:none}
 body.compact .badges{margin-top:0}
 body.compact .badges .badge:not(.p3){display:none}
 body.compact .badges:not(:has(.p3)){display:block;margin:0}

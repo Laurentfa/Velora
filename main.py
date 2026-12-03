@@ -991,11 +991,12 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                 if use_ai and m["summary"]:
                     with ui.element("div").classes("aicard"):
                         with ui.row().classes("w-full items-center no-wrap"):
-                            ui.label("✦ Résumé IA").classes("tag col")
+                            ui.label("✦ Résumé IA" if ui_zoom.summaries() else "✦ IA").classes("tag col")
                             ui.button(f"Classé : {CAT.get(m['category'], m['category'] or '?')}", icon="edit",
                                       on_click=lambda: self.category_dialog(m)).props("flat dense no-caps size=sm color=primary").tooltip(
                                 "Ce n'est pas la bonne catégorie ? Corrigez-la")
-                        ui.label(m["summary"]).classes("q-mt-xs")
+                        if ui_zoom.summaries():  # réglage « Afficher le résumé de l'IA » (Paramètres › Affichage) : éteint, la carte garde la catégorie et les suggestions
+                            ui.label(m["summary"]).classes("q-mt-xs")
                         if security.assess(m)["level"]:  # message suspect : jamais « Archiver » ou « Répondre », on conseille la prudence
                             ui.label("Suggestion : ne cliquer sur rien, vérifier l'expéditeur ou signaler comme indésirable").classes("sub")
                         elif m["suggested"]:
@@ -2220,6 +2221,8 @@ async def index_page() -> None:
     ui.add_css(CSS)
     if ui_zoom.compact():  # liste compacte : une classe sur la page, que le CSS exploite
         ui.query("body").classes(add="compact")
+    if not ui_zoom.summaries():  # résumé de l'IA masqué dans la liste (la carte du message est réglée dans le lecteur)
+        ui.query("body").classes(add="nosummary")
     if SERVER_MODE and not app.storage.user.get("ok"):
         with ui.card().classes("absolute-center"):
             ui.label("Velora").classes("text-h5")

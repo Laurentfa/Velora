@@ -70,3 +70,13 @@ def compact() -> bool:
 def set_compact(on: bool) -> None:
     db.kv_set("list_density", "compact" if on else "normal")
     ui.run_javascript(f"document.body.classList.toggle('compact', {'true' if on else 'false'})")
+
+
+def summaries() -> bool:
+    """Le résumé de l'IA est-il montré (carte du message et liste) ? Oui tant que le réglage n'a pas été éteint ; l'analyse continue dans les deux cas."""
+    return db.kv_get("show_summaries") != "0"
+
+
+def set_summaries(on: bool) -> None:
+    db.kv_set("show_summaries", "1" if on else "0")
+    ui.run_javascript(f"document.body.classList.toggle('nosummary', {'false' if on else 'true'})")
