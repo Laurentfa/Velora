@@ -44,6 +44,9 @@ fi
 n=0; for lang in fr en; do /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations:$n string $lang" "$PL" 2>/dev/null; n=$((n+1)); done
 # Signature : avec CODESIGN_IDENTITY (nom ou empreinte d'un certificat du trousseau), l'identité reste la même d'une version à l'autre et macOS garde les autorisations
 # (contrôle de Chrome, micro, réseau local…). Sans elle, signature « ad hoc » : macOS les redemande à chaque mise à jour.
+if [ -z "$CODESIGN_IDENTITY" ]; then  # sur ce Mac : le certificat « Velora Release Signing » s'il est dans le trousseau (même identité que les versions publiées : macOS garde ses autorisations d'une construction à l'autre)
+  CODESIGN_IDENTITY=$(security find-identity -p codesigning 2>/dev/null | awk '/Velora Release Signing/ {print $2; exit}')
+fi
 if [ -n "$CODESIGN_IDENTITY" ]; then
   codesign --force --deep --sign "$CODESIGN_IDENTITY" "dist/Velora.app" && echo "→ signée avec $CODESIGN_IDENTITY" || { echo "→ signature impossible avec $CODESIGN_IDENTITY"; exit 1; }
 else

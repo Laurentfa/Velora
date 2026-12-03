@@ -64,6 +64,8 @@ if __name__ == "__main__" and multiprocessing.current_process().name == "MainPro
 from mailia import perf  # en premier : le chronomètre de démarrage part d'ici
 from mailia import nicegui_tweaks
 nicegui_tweaks.install()
+from mailia import macsec
+macsec.install()  # appli installée sur Mac : trousseau lu et écrit par la commande « security » d'Apple (plus de mot de passe redemandé après chaque mise à jour) ; sans effet ailleurs
 from mailia import config as _config  # léger : sert à ranger le stockage de session de l'interface dans le dossier de données
 os.environ.setdefault("NICEGUI_STORAGE_PATH", str(_config.DATA_DIR / ".nicegui"))
 
