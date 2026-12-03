@@ -2464,6 +2464,8 @@ if __name__ in {"__main__", "__mp_main__"}:
     if multiprocessing.current_process().name == "MainProcess":
         _cleanup_stale()
     logs.setup()
+    if sys.platform == "darwin" and getattr(sys, "frozen", False):
+        log.info("trousseau : %s", "lecture et écriture par la commande « security »" if macsec.active() else "voie d'origine (la commande « security » n'a pas pu être activée)")
     if sys.platform == "darwin":  # macOS met en veille (« App Nap ») une appli dont la fenêtre est masquée : minuteries gelées, connexion perdue au retour
         try:
             from Foundation import NSProcessInfo

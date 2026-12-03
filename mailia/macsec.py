@@ -11,7 +11,7 @@ import logging
 import subprocess
 import sys
 
-log = logging.getLogger("macsec")
+log = logging.getLogger("mailia.macsec")
 SECURITY = "/usr/bin/security"
 TIMEOUT_S = 15
 NOT_FOUND = 44  # code de sortie de « security » : élément introuvable
@@ -112,4 +112,13 @@ def install(force: bool = False) -> bool:
         return True
     except Exception:  # noqa: BLE001 — sans lui, l'ancien fonctionnement reste en place
         log.warning("trousseau : commande « security » non activée", exc_info=True)
+        return False
+
+
+def active() -> bool:
+    """Le trousseau passe-t-il par la commande « security » dans cette appli ?"""
+    try:
+        import keyring
+        return type(keyring.get_keyring()).__name__ == "SecurityCLI"
+    except Exception:  # noqa: BLE001
         return False
