@@ -660,8 +660,19 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
             pend = self.counts["pending"]
             ui.label(f"{self.counts['unread']} non lus" + (f" · {pend} en cours d'analyse" if pend else "")).classes("bmeta q-mt-sm")
 
+    def row_selection(self, m: dict) -> str:
+        """Classe de sélection d'une ligne : « sel » pour le mail ouvert, « selconv » (fond discret) pour les autres mails de la même conversation visibles dans la liste (recherche sur tous les dossiers : une conversation
+        répartie entre plusieurs dossiers n'est plus entièrement en bleu) ; une conversation groupée en une seule ligne reste « sel »."""
+        cur = self.cur
+        if not cur or cur.get("ckey") != m.get("ckey"):
+            return ""
+        same = [r for r in self.rows if r.get("ckey") == m.get("ckey")]
+        if len(same) > 1 and any(r["id"] == cur.get("id") for r in same):
+            return " sel" if m["id"] == cur.get("id") else " selconv"
+        return " sel"
+
     def row(self, m: dict) -> None:
-        sel = " sel" if self.cur and self.cur.get("ckey") == m.get("ckey") else ""
+        sel = self.row_selection(m)
         n = m.get("conv_n", 1)
         unread = bool(m.get("conv_unread")) if "conv_unread" in m else not m["is_read"]
         what = "Lu" if unread else "Non lu"

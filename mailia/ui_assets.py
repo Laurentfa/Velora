@@ -154,7 +154,7 @@ body.resizing iframe{pointer-events:none}
 .listcol,.readercol{overflow:hidden}
 .mrow{max-width:100%;box-sizing:border-box}
 .mrow{display:flex;gap:10px;width:100%;padding:11px 14px 11px 10px;border-bottom:1px solid var(--line);cursor:pointer}
-.mrow:hover{background:var(--surface2)}.mrow.sel{background:var(--sel)}
+.mrow:hover{background:var(--surface2)}.mrow.sel{background:var(--sel)}.mrow.selconv{background:color-mix(in srgb,var(--sel) 35%,transparent)}
 .mrow .dot{width:8px;height:8px;border-radius:50%;margin-top:7px;flex:none;background:var(--accent)}
 .mrow.read .dot{background:transparent}
 .mrow .rb{min-width:0;flex:1}
