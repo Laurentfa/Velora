@@ -6,7 +6,7 @@ from conftest import add_message
 from nicegui import ui
 
 import main
-from mailia import queries, sync
+from mailia import sync
 
 
 @pytest.fixture
