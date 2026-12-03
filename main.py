@@ -322,6 +322,14 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
         """Volet de la colonne de gauche (Boîtes, Vues, Modules) replié ? Mémorisé d'un démarrage à l'autre."""
         return db.kv_get(f"side_sect:{name}") == "1"
 
+    def tiles_folded(self) -> bool:
+        """Les tuiles des modules sont-elles repliées après leur deuxième rangée ? Mémorisé d'un démarrage à l'autre (et pendant l'utilisation : la colonne est redessinée sans perdre le réglage)."""
+        return db.kv_get("side_tiles") == "1"
+
+    def toggle_tiles(self) -> None:
+        db.kv_set("side_tiles", "0" if self.tiles_folded() else "1")
+        self.side.refresh()
+
     def toggle_sect(self, name: str) -> None:
         db.kv_set(f"side_sect:{name}", "0" if self.sect_folded(name) else "1")
         self.side.refresh()
@@ -420,7 +428,7 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
             ui.button("Nouveau message", icon="edit", on_click=self.open_new_message).props("unelevated no-caps color=primary").classes("q-mx-sm q-mb-sm")
         with ui.scroll_area().classes("sidescroll"):  # seule cette partie défile : l'en-tête et les boutons du bas restent en place
             if modules.views:  # pages ajoutées par les modules personnels : une tuile chacune, tout en haut (la rangée n'existe que s'il y a au moins un module)
-                with ui.element("div").classes("mtiles").mark("modules-section"):
+                with ui.element("div").classes("mtiles" + (" folded" if self.tiles_folded() else "")).mark("modules-section"):
                     for vid in tile_order.visible(tile_order.arrange(list(modules.views), tile_order.load()), modules.views, tile_order.hidden()):  # l'ordre choisi par glisser-déposer, sans les tuiles masquées dans Paramètres › Modules
                         v = modules.views[vid]
                         tile = ui.element("div").classes("mtile" + (" on" if self.view == vid else "")).on("click", lambda _, vid=vid: self.go(vid, "")).tooltip(v["title"])
@@ -434,6 +442,10 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                             ui.label(v["title"].split("→")[0].strip()).classes("mtl")
                             if v.get("badge"):  # ce que le module signale (ex. sites non connectés) : pastille rouge sur l'angle de la tuile
                                 ui.label(str(v["badge"])).classes("mtbadge")
+                with ui.element("div").classes("mtog").on("click", self.toggle_tiles).tooltip("Replier ou déplier les modules").mark("tiles-toggle"):  # volet discret : n'apparaît que si les tuiles dépassent deux rangées
+                    ui.icon("expand_more", size="14px").classes("mtog-i")
+                    ui.label("").classes("mtog-t")
+                ui.run_javascript("setTimeout(()=>window.mailiaTiles&&window.mailiaTiles(),30)")  # compte les rangées de la grille (elles dépendent de la largeur de la colonne) et replie ce qui dépasse
             if use_ai:
                 item("brief", "", "✦", "Brief du jour", "…" if c["pending"] else "")
             sect("Boîtes", f"{c['unread']} non lus" if c["unread"] else "")

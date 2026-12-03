@@ -92,6 +92,9 @@ body.resizing iframe{pointer-events:none}
 .mtile .mtl{font-size:10px;line-height:1.15;text-align:center;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;max-width:100%}
 .mtile{position:relative}.mtbadge{position:absolute;top:-6px;right:-6px;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--hi);color:#fff;font-size:10px;font-weight:700;line-height:14px;text-align:center;border:2px solid var(--side)}
 .mtile.on .mtl{color:var(--text)}
+.mtile.tfold{display:none}
+.mtog{display:none;align-items:center;justify-content:center;gap:3px;margin:0 8px 4px;padding:1px 0;border-radius:6px;color:var(--muted);font-size:11px;line-height:16px;cursor:pointer;user-select:none}
+.mtog:hover{background:var(--hover);color:var(--text)}.mtog.hason{color:var(--accent)}.mtog .mtog-i{transition:transform .15s}.mtog.open .mtog-i{transform:rotate(180deg)}
 .grp{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding:11px 10px 3px}
 .listcol{background:var(--surface);border-right:1px solid var(--line);height:100vh;min-width:0;flex-wrap:nowrap}
 .abar{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;width:100%}
@@ -701,6 +704,25 @@ SWIPE_JS = """<script>
     if (!v) S.classList.remove('s-peek');
     const root = document.querySelector('.root');
     if (persist && root) root.dispatchEvent(new CustomEvent('sidestate', {detail: {hidden: v}}));
+  };
+  // Tuiles des modules : au-delà de la deuxième rangée (le nombre de colonnes dépend de la largeur de la colonne), elles se replient derrière un petit volet. Les tuiles restent dans la page : le glisser-déposer
+  // et l'ordre choisi ne changent pas. Rappelée à chaque dessin de la colonne et quand sa largeur change.
+  window.mailiaTiles = () => {
+    const g = document.querySelector('.mtiles'); if (!g) return;
+    const tiles = [...g.querySelectorAll('.mtile')];
+    tiles.forEach(t => t.classList.remove('tfold'));
+    const rows = []; tiles.forEach(t => { if (!rows.includes(t.offsetTop)) rows.push(t.offsetTop); });
+    const over = tiles.filter(t => rows.indexOf(t.offsetTop) >= 2);
+    const tog = document.querySelector('.mtog'); const folded = g.classList.contains('folded');
+    if (tog) {
+      tog.style.display = over.length ? 'flex' : 'none';
+      tog.classList.toggle('open', !folded);
+      tog.classList.toggle('hason', folded && over.some(t => t.classList.contains('on')));  // la page ouverte est dans la partie repliée
+      const lab = tog.querySelector('.mtog-t'); if (lab) lab.textContent = folded ? over.length + ' autre' + (over.length > 1 ? 's' : '') : 'Replier';
+    }
+    if (folded) over.forEach(t => t.classList.add('tfold'));
+    if (window.__tilesRO) window.__tilesRO.disconnect();
+    if (window.ResizeObserver) { window.__tilesW = g.clientWidth; window.__tilesRO = new ResizeObserver(() => { if (g.clientWidth === window.__tilesW) return; clearTimeout(window.__tilesT); window.__tilesT = setTimeout(window.mailiaTiles, 80); }); window.__tilesRO.observe(g); }  // seule une largeur différente (colonne redimensionnée) change le nombre de colonnes
   };
   window.mailiaSide = a => {
     clearTimeout(sideTimer); sideTimer = null;

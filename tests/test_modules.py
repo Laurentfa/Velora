@@ -1025,3 +1025,47 @@ async def test_an_updated_module_redraws_its_open_page_unless_you_are_typing(use
     modules.apply("autre")
     await asyncio.sleep(0.6)
     assert len(built) == n2
+
+
+async def test_the_module_tiles_fold_after_two_rows_and_the_choice_is_remembered(user, monkeypatch, mod_dir) -> None:
+    """Un volet discret replie les tuiles au-delà de la deuxième rangée ; le choix est mémorisé (redémarrage et redessin de la colonne) ; l'ordre et le glisser-déposer des tuiles ne changent pas."""
+    import asyncio
+    for n in ("alpha", "beta", "gamma"):
+        make(mod_dir, n, f"def register(api):\n    api.add_view('v', '{n.title()}', 'X', lambda api: None)\n")
+        modules.set_enabled(n, True)
+    db.kv_set("modules_on", "1")
+    modules.load_all()
+    calls: list = []
+    monkeypatch.setattr(ui, "run_javascript", lambda code, **k: calls.append(code))
+    seen: list = []
+    init = main.Mailbox.__init__
+    monkeypatch.setattr(main.Mailbox, "__init__", lambda self, *a, **k: (init(self, *a, **k), seen.append(self))[0])
+    ui.page("/")(main.index_page)
+    db.kv_set("side_tiles", "0")
+    await user.open("/")
+    box = seen[-1]
+    await asyncio.sleep(0.4)
+    grid = next(e for e in user.client.elements.values() if "modules-section" in getattr(e, "_markers", []) and not e.is_deleted)
+    assert "folded" not in grid.classes and not box.tiles_folded(), "par défaut : tout est déplié (rien ne change pour qui ne replie pas)"
+    tiles = [e for e in user.client.elements.values() if "mtile" in e.classes and not e.is_deleted]
+    assert len(tiles) == 3 and all(t._props.get("draggable") == "true" and t._props.get("data-vid") for t in tiles), "les tuiles restent glissables"
+    assert any("mailiaTiles" in c for c in calls), "le navigateur compte les rangées à chaque dessin de la colonne"
+    order_before = [t._props["data-vid"] for t in tiles]
+    await user.should_see(marker="tiles-toggle")
+    user.find(marker="tiles-toggle").click()
+    await asyncio.sleep(0.4)
+    assert db.kv_get("side_tiles") == "1" and box.tiles_folded(), "le choix est mémorisé"
+    grid = next(e for e in user.client.elements.values() if "modules-section" in getattr(e, "_markers", []) and not e.is_deleted)
+    assert "folded" in grid.classes, "la grille porte la classe « folded » : le navigateur cache les tuiles au-delà de la deuxième rangée"
+    tiles2 = [e for e in user.client.elements.values() if "mtile" in e.classes and not e.is_deleted]
+    assert [t._props["data-vid"] for t in tiles2] == order_before and len(tiles2) == 3, "même ordre, mêmes tuiles : seul l'affichage change"
+    # un nouveau démarrage relit le choix
+    box.side.refresh()
+    await asyncio.sleep(0.3)
+    assert box.tiles_folded() and "folded" in next(e for e in user.client.elements.values() if "modules-section" in getattr(e, "_markers", []) and not e.is_deleted).classes
+    user.find(marker="tiles-toggle").click()
+    await asyncio.sleep(0.4)
+    assert db.kv_get("side_tiles") == "0" and not box.tiles_folded()
+    from mailia import ui_assets
+    src = open(ui_assets.__file__, encoding="utf-8").read()
+    assert ".mtile.tfold{display:none}" in ui_assets.CSS and ".mtog{" in ui_assets.CSS and "window.mailiaTiles = () =>" in src
