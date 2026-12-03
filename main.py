@@ -978,11 +978,11 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                                 ui.icon("priority_high" if high else "arrow_downward", size="14px")
                                 ui.label("Importance haute" if high else "Importance basse").style("font-size:12px;font-weight:600")
             if m["to_addrs"]:
-                ui.label(f"À : {m['to_addrs']}").classes("rmeta").style("word-break:break-word")
+                self.recipients_line("À", m["to_addrs"])
             if m["cc_addrs"]:
-                ui.label(f"Cc : {m['cc_addrs']}").classes("rmeta").style("word-break:break-word")
+                self.recipients_line("Cc", m["cc_addrs"])
             if m.get("bcc_addrs"):
-                ui.label(f"Cci : {m['bcc_addrs']}").classes("rmeta").style("word-break:break-word")
+                self.recipients_line("Cci", m["bcc_addrs"])
             elif self.is_bcc_to_me(m):
                 ui.label("🙈 Vous êtes en copie cachée (votre adresse n'apparaît pas dans les destinataires)").classes("rmeta")
         with ui.scroll_area().classes("rbody"):
@@ -2125,6 +2125,33 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
 
 
 
+
+    @staticmethod
+    def split_recipients(text: str) -> list[str]:
+        """Les destinataires d'un en-tête, séparés par des virgules (celles d'un nom entre guillemets, « Dupont, Jean » <a@b.fr>, ne séparent pas)."""
+        return [a.strip() for a in re.split(r',(?=(?:[^"]*"[^"]*")*[^"]*$)', text or "") if a.strip()]
+
+    def recipients_line(self, label: str, text: str, limit: int = 4) -> None:
+        """Une ligne d'en-tête « À : … » : au-delà de quelques destinataires, seuls les premiers sont montrés avec « … et N autres » ; un clic montre tout dans un cadre limité en hauteur qui défile (un message
+        envoyé à des centaines de personnes ne repousse plus son texte hors de l'écran)."""
+        addrs = self.split_recipients(text)
+        if len(addrs) <= limit:
+            ui.label(f"{label} : {text}").classes("rmeta").style("word-break:break-word")
+            return
+        extra = len(addrs) - 3
+        with ui.column().classes("gap-0 w-full"):
+            short = ui.label(f"{label} : " + ", ".join(addrs[:3]) + f" … et {extra} autres").classes("rmeta").style("word-break:break-word")
+            full = ui.label(f"{label} : " + ", ".join(addrs)).classes("rmeta").style("word-break:break-word;max-height:140px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px")
+            full.set_visibility(False)
+            toggle = ui.button(f"Afficher les {len(addrs)} destinataires", icon="expand_more").props("flat dense no-caps size=sm color=primary").classes("self-start").mark("rcpt-toggle")
+
+            def flip() -> None:
+                show = not full.visible
+                full.set_visibility(show)
+                short.set_visibility(not show)
+                toggle.set_text("Réduire" if show else f"Afficher les {len(addrs)} destinataires")
+                toggle.props("icon=" + ("expand_less" if show else "expand_more"))
+            toggle.on_click(flip)
 
     @staticmethod
     def is_bcc_to_me(m: dict) -> bool:
