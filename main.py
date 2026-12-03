@@ -1623,8 +1623,27 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
             else:
                 full = not self._patch_rows(sig)
             if full:
+                if sig[0] == "l" and self.rows_sig and self.rows_sig[0] == "l" and self.rows_sig[1] == sig[1]:  # même liste (un nouveau mail est arrivé, un message a changé de place…) : on garde où vous en étiez
+                    self._keep_scroll()
                 self.rows_view.refresh()
             self.rows_sig = sig
+
+    def _keep_scroll(self) -> None:
+        """Juste avant de redessiner la liste (un mail est arrivé, un message a changé de place) : le navigateur retient le premier mail visible et sa place à l'écran, puis, une fois la liste redessinée, remet CE mail au
+        même endroit (un mail arrivé en haut ne repousse plus la liste). Tout se passe dans le navigateur, sans réponse à attendre ; rien n'est fait si la liste est déjà tout en haut (le nouveau mail s'y voit alors)."""
+        if self.rows_area is None or self.rows_area.is_deleted:
+            return
+        js = ("(()=>{const root=document.getElementById(%s);const sc=root&&root.querySelector('.q-scrollarea__container');if(!sc||sc.scrollTop<=8)return;"
+              "const top=sc.getBoundingClientRect().top;let a={m:null,off:0,pos:sc.scrollTop};"
+              "for(const r of sc.querySelectorAll('[data-marker^=\"row-\"]')){const b=r.getBoundingClientRect();if(b.bottom>top+1){a={m:r.getAttribute('data-marker'),off:b.top-top,pos:sc.scrollTop};break;}}"
+              "const fix=()=>{const t=sc.getBoundingClientRect().top;let done=false;"
+              "if(a.m){for(const r of sc.querySelectorAll('[data-marker^=\"row-\"]')){if(r.getAttribute('data-marker')===a.m){sc.scrollTop+=(r.getBoundingClientRect().top-t)-a.off;done=true;break;}}}"
+              "if(!done)sc.scrollTop=a.pos;};"
+              "[60,250,700].forEach(ms=>setTimeout(fix,ms));})()" % json.dumps(f"c{self.rows_area.id}"))  # la liste se dessine dans le navigateur un peu après : la position est remise après chaque étape
+        try:
+            self.rows_area.client.run_javascript(js)
+        except Exception:  # noqa: BLE001 — pas de page : rien à conserver
+            pass
 
     def _patch_rows(self, sig: tuple) -> bool:
         """Quelques lignes ont changé (lu, résumé IA, sélection, nombre de messages) alors que la liste est la même : on ne reconstruit que
