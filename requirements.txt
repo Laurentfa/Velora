@@ -6,6 +6,7 @@ pywebview
 exchangelib
 imap-tools
 anthropic
+opentelemetry-api<1.46  # la 1.46 (4 décembre 2026) change la signature de _logs.get_logger : fastapi 0.165 plante à chaque requête (218 essais en échec sous Windows)
 python-dotenv
 platformdirs
 pyinstaller
