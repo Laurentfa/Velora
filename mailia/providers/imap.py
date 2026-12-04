@@ -17,6 +17,8 @@ from ..config import AccountCfg
 from ..textutil import html_to_text, normalize
 from .base import Delta, FolderInfo, Msg
 
+IO_TIMEOUT_S = 60  # délai maximal d'une lecture ou écriture sur la connexion IMAP
+
 log = logging.getLogger(__name__)
 
 SPECIAL = {"\\Sent": "sent", "\\Trash": "trash", "\\Drafts": "drafts", "\\Junk": "junk", "\\Archive": "archive"}
@@ -132,7 +134,8 @@ class ImapProvider:
 
     def _box(self, folder: str = "INBOX") -> MailBox:
         ctx = tlsutil.context(self.cfg.tls_insecure)  # certificat toujours vérifié, sauf choix explicite de l'utilisateur
-        box = MailBoxStartTls(self.cfg.host, self.cfg.port, ssl_context=ctx) if self.cfg.tls == "starttls" else MailBox(self.cfg.host, self.cfg.port, ssl_context=ctx)
+        box = (MailBoxStartTls(self.cfg.host, self.cfg.port, timeout=IO_TIMEOUT_S, ssl_context=ctx) if self.cfg.tls == "starttls"
+               else MailBox(self.cfg.host, self.cfg.port, timeout=IO_TIMEOUT_S, ssl_context=ctx))  # sans délai, une connexion devenue morte (changement de réseau, veille) bloquait la synchro pour toujours
         if oauth.is_oauth(self.cfg.password):  # connexion moderne (Microsoft, Google) : jeton d'accès, pas de mot de passe
             return box.xoauth2(self.cfg.login, oauth.access_token(self.cfg.key, self.cfg.password), initial_folder=folder)
         return box.login(self.cfg.login, self.cfg.password, initial_folder=folder)

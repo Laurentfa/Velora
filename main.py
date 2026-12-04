@@ -2219,8 +2219,16 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
     async def do_sync(self) -> None:
         self.busy = True
         self.side.refresh()
-        report = await run.io_bound(sync.run_cycle, True)
-        self.busy = False
+        try:
+            report = await asyncio.wait_for(run.io_bound(sync.run_cycle, True), 180)
+        except asyncio.TimeoutError:  # connexion morte (réseau changé, veille) : l'indicateur ne doit pas tourner pour toujours
+            report = {"errors": {"Synchronisation": "ne répond pas (réseau ?) ; elle reprendra toute seule"}}
+        except Exception as e:  # noqa: BLE001
+            log.exception("synchronisation demandée")
+            report = {"errors": {"Synchronisation": str(e)[:160]}}
+        finally:
+            self.busy = False
+            self.side.refresh()
         errs = report["errors"]
         ui.notify("; ".join(f"{label_of(k)} : {v}" for k, v in errs.items()) if errs else "Synchronisé",
                   type="warning" if errs else "positive")
