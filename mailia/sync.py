@@ -457,8 +457,40 @@ def reset_connection(key: str) -> None:
         log.debug("connexions Exchange non réinitialisées", exc_info=True)
 
 
+_last_success = time.monotonic()  # dernier cycle où au moins une boîte a été synchronisée (sert à dire « synchronisation interrompue »)
+STALLED_AFTER_MIN = 10
+
+
+def stalled_minutes(now: float | None = None) -> int:
+    """Depuis combien de minutes aucune boîte n'a pu être synchronisée (0 tant que c'est récent ou s'il n'y a aucune boîte)."""
+    if not ACCOUNTS:
+        return 0
+    mins = int(((now if now is not None else time.monotonic()) - _last_success) // 60)
+    return mins if mins >= STALLED_AFTER_MIN else 0
+
+
+def local_address() -> str:
+    """Adresse de ce Mac sur le réseau (« » si hors réseau) : sert à repérer un changement de réseau. N'envoie rien (UDP sans émission)."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+            sk.connect(("192.0.2.1", 9))
+            return sk.getsockname()[0]
+    except OSError:
+        return ""
+
+
+def reset_all(why: str = "") -> None:
+    """Oublie les connexions de toutes les boîtes (réveil de veille, changement de réseau) : le prochain cycle en ouvre de neuves."""
+    if why:
+        log.info("connexions réinitialisées : %s", why)
+    for key in list(ACCOUNTS):
+        reset_connection(key)
+
+
 def run_cycle(force: bool = False) -> dict:
     """Synchronise les boîtes dont l'intervalle est écoulé (toutes si `force`), puis analyse les nouveaux mails."""
+    global _last_success
     report = {"synced": {}, "analyzed": 0, "errors": {}}
     now = time.monotonic()
     for key, cfg in ACCOUNTS.items():
@@ -468,6 +500,7 @@ def run_cycle(force: bool = False) -> dict:
         try:
             report["synced"][key] = sync_account(key)
             last_error.pop(key, None)
+            _last_success = time.monotonic()
         except Exception as e:  # une boîte en panne ne doit pas bloquer l'autre
             if last_error.get(key) != str(e):  # on ne journalise qu'une fois la même panne (le cycle revient toutes les 20 s)
                 log.warning("synchro %s : %s", key, e)

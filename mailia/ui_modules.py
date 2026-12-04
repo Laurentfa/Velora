@@ -54,6 +54,8 @@ def modules_settings() -> None:
             return "En cours de retrait", "primary"
         return "Désactivé", "grey"
 
+    filt = {"q": "", "mode": "all"}  # recherche et filtre de la liste (gardés quand la page est redessinée)
+
     def draw() -> None:
         box.clear()
         with box:
@@ -70,10 +72,15 @@ def modules_settings() -> None:
             if not on:
                 return
             found = modules.discover()
+            if found:
+                with ui.row().classes("items-center gap-3 w-full no-wrap q-mt-xs"):
+                    ui.input(placeholder="Rechercher un module", on_change=lambda e: (filt.update(q=e.value or ""), fill())).props("dense outlined clearable").classes("col").mark("modules-search")
+                    ui.toggle({"all": "Tous", "on": "Actifs", "off": "Inactifs"}, value=filt["mode"], on_change=lambda e: (filt.update(mode=e.value), fill())).props("dense no-caps unelevated").mark("modules-filter")
             if not found:
                 ui.label("Aucun module installé.").classes("text-body2 text-grey q-mt-sm")
-            for n, info in enumerate(found):
-                wanted = info["id"] in modules.enabled_ids() and not info.get("error")
+            lst = ui.column().classes("w-full gap-2")
+
+            def _card(info: dict, n: int, wanted: bool) -> None:
                 text, color = state_of(info, wanted)
                 with ui.card().classes("w-full").props("flat bordered").style("background:color-mix(in srgb,var(--accent) 14%,var(--surface)) !important" if n % 2 else ""):
                     with ui.row().classes("items-start no-wrap w-full gap-3"):
@@ -114,6 +121,26 @@ def modules_settings() -> None:
                             ui.switch("Autoriser l'envoi automatique de mails", value=info["id"] in modules.send_allowed_ids(),
                                       on_change=lambda e, i=info: ask_send(i, bool(e.value))).props("dense color=negative keep-color").style("color:#b3261e;font-weight:600").mark(f"module-send-{info['id']}")
                             ui.label("Éteint : le module prépare seulement des brouillons, que vous envoyez.").classes("text-caption text-grey")
+
+
+            def fill() -> None:
+                """La liste des modules, selon la recherche et le filtre (sans redessiner le champ de recherche)."""
+                lst.clear()
+                q = filt["q"].strip().lower()
+                with lst:
+                    shown = 0
+                    for n, info in enumerate(found):
+                        wanted = info["id"] in modules.enabled_ids() and not info.get("error")
+                        if (filt["mode"] == "on" and not wanted) or (filt["mode"] == "off" and wanted):
+                            continue
+                        if q and q not in f"{info['name']} {info['id']} {info['description']}".lower():
+                            continue
+                        shown += 1
+                        n = shown - 1  # une teinte sur deux parmi les modules affichés
+                        _card(info, n, wanted)
+                    if found and not shown:
+                        ui.label("Aucun module ne correspond.").classes("text-body2 text-grey q-mt-sm")
+            fill()
             with ui.row().classes("items-center gap-2 q-mt-sm w-full no-wrap"):
                 repo = ui.input("Dépôt GitHub des modules", value=db.kv_get("modules_repo") or "", placeholder="moncompte/mes-modules").props("dense outlined stack-label").classes("col").mark("modules-repo")
                 repo.on("blur", lambda: db.kv_set("modules_repo", (repo.value or "").strip()))

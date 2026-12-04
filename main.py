@@ -2403,7 +2403,15 @@ async def outbox_loop() -> None:
 
 async def sync_loop() -> None:
     await asyncio.sleep(1)
+    last_tick, address = time.time(), sync.local_address()
     while True:
+        now = time.time()
+        here = sync.local_address()
+        if now - last_tick > 60:  # le Mac sortait de veille : les connexions ouvertes avant sont mortes
+            sync.reset_all("sortie de veille")
+        elif here and address and here != address:  # autre réseau ou autre adresse : idem
+            sync.reset_all(f"adresse {address} -> {here}")
+        last_tick, address = now, here or address
         try:
             await run.io_bound(sync.run_cycle)
         except Exception:

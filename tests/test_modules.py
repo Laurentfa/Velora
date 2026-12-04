@@ -85,6 +85,28 @@ async def test_settings_show_the_modules_block_and_the_switch_saves(user: User) 
     db.kv_set("modules_on", "0")
 
 
+async def test_the_modules_list_can_be_searched_and_filtered(user: User, mod_dir) -> None:
+    make(mod_dir, "pomme", "def register(api):\n    pass\n", description="un fruit")
+    make(mod_dir, "poire", "def register(api):\n    pass\n")
+    modules.set_enabled("pomme", True)
+    db.kv_set("modules_on", "1")
+
+    @ui.page("/settings-modules-search")
+    def page() -> None:
+        open_settings(ui.element("div"), lambda acct: None)
+    await user.open("/settings-modules-search")
+    await user.should_see("Pomme")
+    await user.should_see("Poire")
+    user.find(marker="modules-search").type("poi")
+    await user.should_see("Poire")
+    await user.should_not_see("Pomme")
+    user.find(marker="modules-search").clear().type("fruit")  # la recherche porte aussi sur la description
+    await user.should_see("Pomme")
+    await user.should_not_see("Poire")
+    user.find(marker="modules-search").clear().type("zzz")
+    await user.should_see("Aucun module ne correspond.")
+
+
 def test_reader_widgets_load_and_a_broken_module_leaves_none_behind(mod_dir) -> None:
     make(mod_dir, "outil", "def register(api):\n    api.add_reader_widget(lambda api, box, msg: None)\n")
     make(mod_dir, "casse", "def register(api):\n    api.add_reader_widget(lambda api, box, msg: None)\n    raise RuntimeError('boum')\n")

@@ -14,6 +14,9 @@ def refresh() -> None:
 
 def problems() -> list[str]:
     out: list[str] = []
+    stalled = sync.stalled_minutes()
+    if stalled:
+        out.append(f"Synchronisation interrompue depuis {stalled} min (réseau coupé ou changé ?). Elle reprend toute seule ; le bouton « Synchroniser » la relance tout de suite.")
     left = sync._ai_pause["until"] - time.monotonic()
     if left > 0 and sync._ai_pause["fp"] == sync._ai_fingerprint():
         out.append(f"Analyse IA suspendue ({sync._ai_pause.get('why') or 'refus du fournisseur'}) — reprise dans {max(1, int(left // 60))} min. "
