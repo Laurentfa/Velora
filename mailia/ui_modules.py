@@ -9,8 +9,6 @@ from mailia import db, modules, tile_order
 
 def modules_settings() -> None:
     ui.label("Modules").classes("text-h6").style("font-weight:700")
-    ui.label("Fonctionnalités personnelles ajoutées à Velora, rangées dans un dossier à part. Un module s'exécute avec vos droits : "
-             "n'activez que ceux dont vous êtes sûr. Un changement s'applique tout de suite.").classes("text-body2 text-grey")
     box = ui.column().classes("w-full gap-2 q-mt-sm")
 
     def set_master(on: bool) -> None:
@@ -67,25 +65,36 @@ def modules_settings() -> None:
                         ui.label("Activer les modules").style("font-weight:600")
                         ui.label("Interrupteur général : éteint, aucun module n'est chargé.").classes("text-caption text-grey")
                     ui.switch(value=on, on_change=lambda e: set_master(bool(e.value))).props("dense").mark("modules-switch")
+            ui.label("Fonctionnalités personnelles ajoutées à Velora, rangées dans un dossier à part. Un module s'exécute avec vos droits : "
+                     "n'activez que ceux dont vous êtes sûr. Un changement s'applique tout de suite.").classes("text-body2 text-grey q-mt-xs q-mb-xs")
             if not on:
                 return
             found = modules.discover()
             if not found:
                 ui.label("Aucun module installé.").classes("text-body2 text-grey q-mt-sm")
-            for info in found:
+            for n, info in enumerate(found):
                 wanted = info["id"] in modules.enabled_ids() and not info.get("error")
                 text, color = state_of(info, wanted)
-                with ui.card().classes("w-full").props("flat bordered"):
+                with ui.card().classes("w-full").props("flat bordered").style("background:color-mix(in srgb,var(--accent) 14%,var(--surface)) !important" if n % 2 else ""):
                     with ui.row().classes("items-start no-wrap w-full gap-3"):
                         ui.icon("extension", size="28px").style("color:var(--accent);margin-top:2px")
                         with ui.column().classes("col gap-0"):
-                            with ui.row().classes("items-baseline gap-2"):
+                            with ui.row().classes("items-center gap-2"):
                                 ui.label(info["name"]).style("font-weight:600")
                                 if info["version"]:
                                     ui.label(f"v{info['version']}").classes("text-caption text-grey")
+                                ui.label(text).classes(f"text-caption text-{color}" if color != "grey" else "text-caption text-grey").style("font-weight:600")
+                                if info["description"]:
+                                    btn = ui.button(icon="expand_more").props("flat round dense size=sm color=grey").tooltip("Afficher ou masquer la description").mark(f"module-info-{info['id']}")
                             if info["description"]:
-                                ui.label(info["description"]).classes("text-body2 text-grey")
-                            ui.label(text).classes(f"text-caption text-{color}" if color != "grey" else "text-caption text-grey").style("font-weight:600;margin-top:4px")
+                                desc = ui.label(info["description"]).classes("text-body2 text-grey").mark(f"module-desc-{info['id']}")
+                                desc.set_visibility(False)
+
+                                def toggle_desc(d=desc, b=btn) -> None:
+                                    d.set_visibility(not d.visible)
+                                    b.props("icon=expand_less" if d.visible else "icon=expand_more")
+
+                                btn.on_click(toggle_desc)
                         sw = ui.switch(value=wanted, on_change=lambda e, i=info["id"]: set_module(i, bool(e.value))).props("dense").mark(f"module-{info['id']}")
                         if info.get("error"):
                             sw.disable()

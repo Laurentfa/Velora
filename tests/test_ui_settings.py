@@ -32,7 +32,7 @@ async def test_every_section_is_rendered(user: User) -> None:
 async def test_user_name_is_saved_as_you_type(user: User) -> None:
     settings_page()
     await user.open("/settings")
-    user.find("Votre nom").type("Marie Dupont")
+    user.find(marker="user-name").type("Marie Dupont")
     assert config.user_name() == "Marie Dupont"
 
 

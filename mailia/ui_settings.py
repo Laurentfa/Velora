@@ -21,6 +21,7 @@ from mailia.ui_sigmodels import signature_models_dialog
 from mailia.ui_weather import weather_settings
 from mailia.ui_update import panel as update_panel
 from mailia import ui_aishare, ui_zoom
+from mailia.ui_cards import ROW_STYLE, card, page_title, row
 
 
 def state(ok: bool) -> str:
@@ -30,14 +31,15 @@ def state(ok: bool) -> str:
 
 def _tab_api(host) -> None:
     """Onglet « API et assistants »."""
-    api_ui.api_panel(host, lambda url: ui.navigate.to(url, new_tab=True))
+    with card("API et assistants", "hub", padded=True):
+        api_ui.api_panel(host, lambda url: ui.navigate.to(url, new_tab=True))
 
 
 def _tab_dictation(host) -> None:
     """Onglet « Dictée vocale » : le moteur utilisé (Apple sur Mac ; Whisper ou Parakeet ailleurs), ses modèles à télécharger, le micro et un diagnostic."""
     from . import dictation, parakeet_engine, whisper_engine
     from .ui_dictation import whisper_download_dialog
-    ui.label("Dictée vocale").classes("text-h6").style("font-weight:700")
+    page_title("Dictée vocale")
     if dictation.engine() == "apple":
         ui.label("Velora utilise la reconnaissance vocale d'Apple, sur ce Mac : rien n'est téléchargé par Velora, rien ne quitte votre ordinateur et l'IA n'est pas utilisée.").classes("text-body2")
         ui.label("Le micro se trouve dans la rédaction : à côté de « ✦ Rédiger » pour dicter une consigne à l'IA, et sous l'objet pour dicter le message.").classes("rmeta")
@@ -188,7 +190,7 @@ def _tab_about() -> None:
     """Onglet « À propos » : nom, version et auteur."""
     from .brand import logo_img
     from .version import APP_VERSION, UPDATE_REPO
-    ui.label("À propos de Velora").classes("text-h6").style("font-weight:700")
+    page_title("À propos de Velora")
     with ui.row().classes("items-center gap-4 no-wrap q-mt-sm"):
         ui.html(logo_img(64), sanitize=False)
         with ui.column().classes("gap-1"):
@@ -210,17 +212,19 @@ def _tab_about() -> None:
 
 def _tab_auto() -> None:
     """Onglet « Automatismes »."""
-    settings_ui.automations_panel()
+    with card("Automatismes", "bolt", padded=True):
+        settings_ui.automations_panel()
 
 
 def _tab_priv(host) -> None:
     """Onglet « Confidentialité et sécurité »."""
-    settings_ui.privacy_panel(lambda: settings_ui.security_panel(host, lock_screen_now))
+    with card("Confidentialité et sécurité", "lock", padded=True):
+        settings_ui.privacy_panel(lambda: settings_ui.security_panel(host, lock_screen_now))
 
 
 def _tab_boites(dlg, host) -> None:
-    """Onglet « Boîtes mail »."""
-    ui.label("Boîtes mail").classes("text-h6").style("font-weight:700")
+    """Onglet « Boîtes mail » : une carte pour les boîtes, une pour les options."""
+    page_title("Boîtes mail")
 
     async def go_edit(k: str | None) -> None:
         dlg.close()
@@ -241,41 +245,40 @@ def _tab_boites(dlg, host) -> None:
         ui.navigate.reload()
 
     all_accounts = config.load_accounts(enabled_only=False)
-    if not all_accounts:
-        ui.label("Aucune boîte configurée.").classes("text-caption text-grey")
-    for k, c in all_accounts.items():
-        with ui.row().classes("w-full items-center no-wrap gap-2").style(
-                "border:1px solid var(--line);border-radius:12px;padding:8px 10px" + ("" if c.enabled else ";opacity:.62")):
-            ui.icon("alternate_email" if c.kind == "imap" else "business", size="22px").style("color:var(--accent)")
-            with ui.column().classes("gap-0 col").style("min-width:0"):
-                ui.label(c.label + ("" if c.enabled else " · désactivée")).style("font-weight:600")
-                ui.label(f"{c.email} · {'Exchange' if c.kind == 'ews' else 'IMAP / SMTP'}" + ("" if c.password else " · mot de passe manquant")
-                         ).classes("rmeta").style("overflow:hidden;text-overflow:ellipsis;white-space:nowrap")
-                if sync.last_error.get(k):
-                    ui.label("⚠ " + friendly_error(Exception(sync.last_error[k]))).classes("rmeta").style("color:var(--hi);white-space:normal")
-            ui.switch(value=c.enabled, on_change=lambda e, k=k: toggle_account(k, e.value)).props("dense").tooltip(
-                "Boîte activée : synchronisée et affichée" if c.enabled else "Boîte désactivée : suspendue, mails masqués")
-            ui.button(icon="edit", on_click=lambda _, k=k: go_edit(k)).props("flat dense round").tooltip("Modifier")
-            ui.button(icon="delete_outline", on_click=lambda _, k=k: go_delete(k)).props("flat dense round color=negative").tooltip("Retirer cette boîte")
-    ui.button("Ajouter une boîte mail", icon="add", on_click=lambda: go_edit(None)).props("outline no-caps dense").classes("q-mt-xs")
+    with card("Mes boîtes", "alternate_email"):
+        if not all_accounts:
+            with row():
+                ui.label("Aucune boîte configurée.").classes("text-caption text-grey")
+        for k, c in all_accounts.items():
+            with ui.row().classes("w-full items-center no-wrap gap-2").style(ROW_STYLE + ("" if c.enabled else ";opacity:.62")):
+                ui.icon("alternate_email" if c.kind == "imap" else "business", size="22px").style("color:var(--accent)")
+                with ui.column().classes("gap-0 col").style("min-width:0"):
+                    ui.label(c.label + ("" if c.enabled else " · désactivée")).style("font-weight:600")
+                    ui.label(f"{c.email} · {'Exchange' if c.kind == 'ews' else 'IMAP / SMTP'}" + ("" if c.password else " · mot de passe manquant")
+                             ).classes("rmeta").style("overflow:hidden;text-overflow:ellipsis;white-space:nowrap")
+                    if sync.last_error.get(k):
+                        ui.label("⚠ " + friendly_error(Exception(sync.last_error[k]))).classes("rmeta").style("color:var(--hi);white-space:normal")
+                ui.switch(value=c.enabled, on_change=lambda e, k=k: toggle_account(k, e.value)).props("dense").tooltip(
+                    "Boîte activée : synchronisée et affichée" if c.enabled else "Boîte désactivée : suspendue, mails masqués")
+                ui.button(icon="edit", on_click=lambda _, k=k: go_edit(k)).props("flat dense round").tooltip("Modifier")
+                ui.button(icon="delete_outline", on_click=lambda _, k=k: go_delete(k)).props("flat dense round color=negative").tooltip("Retirer cette boîte")
+        with row():
+            ui.button("Ajouter une boîte mail", icon="add", on_click=lambda: go_edit(None)).props("outline no-caps dense")
     active = {k: c.label for k, c in all_accounts.items() if c.enabled}
-    if len(active) > 1:
-        ui.select({"": "Toutes les boîtes", **active}, value=default_account() if default_account() in active else "", label="Boîte affichée à l'ouverture",
-                  on_change=lambda e: db.kv_set("default_account", e.value or "")).props("outlined dense stack-label").classes("w-full q-mt-md")
-        ui.label("À chaque lancement de l'appli, c'est la boîte de réception de cette boîte qui s'affiche. Les autres restent accessibles dans la colonne "
-                 "de gauche, quand vous les sélectionnez.").classes("text-caption text-grey")
     kinds = {"ews": "Exchange", "imap": "IMAP"}
     present = [k for k in kinds if any(c.kind == k for c in all_accounts.values())] or list(kinds)
-    ui.label("Mise à jour automatique : " + ", ".join(f"{kinds[k]} toutes les {config.SYNC_INTERVAL[k]} s" for k in present)
-             + " (synchro incrémentale).").classes("text-caption text-grey")
+    with card("Au lancement et synchronisation", "sync"):
+        if len(active) > 1:
+            with row("Boîte affichée à l'ouverture", "À chaque lancement de l'appli, c'est la boîte de réception de cette boîte qui s'affiche. Les autres restent accessibles dans la colonne de gauche, quand vous les sélectionnez.", "220px"):
+                ui.select({"": "Toutes les boîtes", **active}, value=default_account() if default_account() in active else "",
+                          on_change=lambda e: db.kv_set("default_account", e.value or "")).props("outlined dense").classes("w-full")
+        with row("Mise à jour automatique", ", ".join(f"{kinds[k]} toutes les {config.SYNC_INTERVAL[k]} s" for k in present) + " (synchro incrémentale)."):
+            pass
 
 
 def _tab_aff(f) -> None:
-    """Onglet « Affichage et signature »."""
-    ui.label("Affichage et signature").classes("text-h6").style("font-weight:700")
-    ui.input("Votre nom", value=config.user_name(), placeholder="ex : Marie Dupont",
-             on_change=lambda e: db.kv_set("user_name", (e.value or "").strip())).props("outlined dense stack-label").classes("w-full")
-    ui.label("Utilisé par l'IA (« rédige pour Marie ») et pour la signature par défaut quand vous n'en avez pas écrit.").classes("text-caption text-grey")
+    """Onglet « Affichage et signature » : cartes par thème (apparence, lecture des mails, envoi, signature, météo/flux/mascotte)."""
+    page_title("Affichage et signature")
 
     def change_language(e) -> None:
         if e.value == i18n.setting():
@@ -285,76 +288,84 @@ def _tab_aff(f) -> None:
                   "Langue modifiée. Redémarrez l'application pour mettre à jour partout les dates.", type="positive")
         ui.navigate.reload()
 
-    ui.select({"auto": "Automatique (langue du système)", **i18n.AVAILABLE}, value=i18n.setting(), label="Langue de l'interface",
-              on_change=change_language).props("outlined dense stack-label").classes("w-full")
-    ui.label("Le contenu de vos mails n'est jamais traduit automatiquement. Les résumés de l'IA suivent la langue choisie.").classes("text-caption text-grey")
     def change_theme(e) -> None:
         db.kv_set("theme", e.value)
         ui.run_javascript("Quasar.Dark.set(" + {"light": "false", "dark": "true"}.get(e.value, "'auto'") + ")")
-
-    ui.select({"auto": "Automatique (suit le système)", "light": "Clair", "dark": "Sombre"}, value=db.kv_get("theme") or "auto",
-              label="Thème", on_change=change_theme).props("outlined dense stack-label").classes("w-full q-mt-sm")
-    status = ui.label(ui_zoom.status()).classes("text-caption text-grey")
 
     async def change_zoom(e) -> None:
         ui_zoom.set_zoom(e.value)
         await asyncio.sleep(1.2)  # la fenêtre applique le réglage dans la seconde ; on affiche ce qu'elle a répondu
         status.set_text(ui_zoom.status())
 
-    ui.select({z: ui_zoom.label(z) for z in ui_zoom.ZOOMS}, value=ui_zoom.zoom(), label="Zoom de l'interface",
-              on_change=change_zoom).props("outlined dense stack-label").classes("w-full q-mt-sm").mark("ui-zoom")
-    ui.label("Réduire le zoom affiche plus de choses à l'écran. Raccourcis : ⌘ + et ⌘ − (Ctrl sous Windows), ⌘ 0 pour revenir à 100 %.").classes("text-caption text-grey")
-    mail_scale = ui.label(f"Taille de lecture des mails : {htmlmail.scale()} %").classes("q-mt-sm")
+    with card("Apparence", "palette"):
+        with row("Votre nom", "Utilisé par l'IA (« rédige pour Marie ») et pour la signature par défaut quand vous n'en avez pas écrit.", "220px"):
+            ui.input(value=config.user_name(), placeholder="ex : Marie Dupont",
+                     on_change=lambda e: db.kv_set("user_name", (e.value or "").strip())).props("outlined dense").classes("w-full").mark("user-name")
+        with row("Langue de l'interface", "Le contenu de vos mails n'est jamais traduit automatiquement. Les résumés de l'IA suivent la langue choisie.", "220px"):
+            ui.select({"auto": "Automatique (langue du système)", **i18n.AVAILABLE}, value=i18n.setting(),
+                      on_change=change_language).props("outlined dense").classes("w-full")
+        with row("Thème", "", "220px"):
+            ui.select({"auto": "Automatique (suit le système)", "light": "Clair", "dark": "Sombre"}, value=db.kv_get("theme") or "auto",
+                      on_change=change_theme).props("outlined dense").classes("w-full")
+        with row("Zoom de l'interface", "Réduire le zoom affiche plus de choses à l'écran. Raccourcis : ⌘ + et ⌘ − (Ctrl sous Windows), ⌘ 0 pour revenir à 100 %.", "220px"):
+            ui.select({z: ui_zoom.label(z) for z in ui_zoom.ZOOMS}, value=ui_zoom.zoom(),
+                      on_change=change_zoom).props("outlined dense").classes("w-full").mark("ui-zoom")
+        status = ui.label(ui_zoom.status()).classes("text-caption text-grey").style("padding:0 14px 8px")
 
-    def change_mail_scale(e) -> None:
-        db.kv_set("mail_scale", str(int(e.value)))
-        mail_scale.set_text(f"Taille de lecture des mails : {int(e.value)} %")
-    ui.slider(min=70, max=110, step=5, value=htmlmail.scale(), on_change=change_mail_scale).props("label dense").mark("mail-scale")
-    ui.label("Beaucoup de mails imposent un texte plus grand que l'application (12 pt, soit 16 px, au lieu de 14 px) : 90 % les ramène à peu près à la même taille. "
-             "Pris en compte à l'ouverture du message suivant.").classes("text-caption text-grey")
-    ui.label("Ordre des messages d'une conversation").classes("q-mt-md")
-    ui.radio({"new": "Du plus récent au plus ancien", "old": "Du plus ancien au plus récent"}, value=queries.thread_order(),
-             on_change=lambda e: db.kv_set("thread_order", e.value)).mark("thread-order")
-    ui.label("S'applique à toutes les conversations, à l'ouverture suivante. Le résumé, les outils et les boutons de réponse restent en haut.").classes("text-caption text-grey")
-    ui.switch("Liste de mails compacte (plus de mails à l'écran)", value=ui_zoom.compact(),
-              on_change=lambda e: ui_zoom.set_compact(bool(e.value))).props("dense").classes("q-mt-sm").mark("density-switch")
-    ui.label("Une ligne par mail : expéditeur, objet et date, sans résumé de l'IA ni pastilles (sauf « Urgent »). Les actions apparaissent au survol.").classes("text-caption text-grey")
-    ui.switch("Résumer automatiquement les conversations", value=ui_zoom.thread_summary(),
-              on_change=lambda e: ui_zoom.set_thread_summary(bool(e.value))).props("dense").classes("q-mt-sm").mark("thread-summary-switch")
-    ui.label("Éteint : plus de carte « Résumé de la conversation » à l'ouverture d'une conversation, et plus d'appel à l'IA pour la produire. Le bouton « Résumer la conversation » reste disponible à la demande. "
-             "Les résumés des mails dans la liste ne changent pas.").classes("text-caption text-grey")
-    ui.switch("Regrouper les mails en conversations").bind_value(f, "CONVERSATIONS")
-    ui.label("Un seul élément par échange (avec le nombre de messages), les messages envoyés inclus.").classes("text-caption text-grey")
+    with card("Lecture des mails", "drafts"):
+        def change_mail_scale(e) -> None:
+            db.kv_set("mail_scale", str(int(e.value)))
+            mail_scale.set_text(f"{int(e.value)} %")
 
-    ui.select({0: "Aucun (envoi immédiat)", 5: "5 secondes", 10: "10 secondes", 20: "20 secondes", 30: "30 secondes"},
-              value=min((0, 5, 10, 20, 30), key=lambda v: abs(v - outgoing.undo_delay())), label="Délai pour annuler un envoi",
-              on_change=lambda e: db.kv_set("undo_delay", str(e.value))).props("outlined dense stack-label").classes("w-full q-mt-sm")
-    ui.label("Après « Envoyer », le message attend ce délai : le bouton « Annuler » le rappelle comme brouillon.").classes("text-caption text-grey")
+        with row("Taille de lecture des mails", "Beaucoup de mails imposent un texte plus grand que l'application (12 pt, soit 16 px, au lieu de 14 px) : 90 % les ramène à peu près à la même taille. "
+                 "Pris en compte à l'ouverture du message suivant.", "220px"):
+            ui.slider(min=70, max=110, step=5, value=htmlmail.scale(), on_change=change_mail_scale).props("label dense").classes("col").mark("mail-scale")
+            mail_scale = ui.label(f"{htmlmail.scale()} %").style("min-width:42px;text-align:right")
+        with row("Ordre des messages d'une conversation", "S'applique à toutes les conversations, à l'ouverture suivante. Le résumé, les outils et les boutons de réponse restent en haut."):
+            ui.toggle({"new": "Récent en haut", "old": "Ancien en haut"}, value=queries.thread_order(),
+                      on_change=lambda e: db.kv_set("thread_order", e.value)).props("no-caps dense unelevated").mark("thread-order")
+        with row("Regrouper les mails en conversations", "Un seul élément par échange (avec le nombre de messages), les messages envoyés inclus."):
+            ui.switch().props("dense").bind_value(f, "CONVERSATIONS")
+        with row("Résumer automatiquement les conversations", "Éteint : plus de carte « Résumé de la conversation » à l'ouverture d'une conversation, et plus d'appel à l'IA pour la produire. "
+                 "Le bouton « Résumer la conversation » reste disponible à la demande. Les résumés des mails dans la liste ne changent pas."):
+            ui.switch(value=ui_zoom.thread_summary(), on_change=lambda e: ui_zoom.set_thread_summary(bool(e.value))).props("dense").mark("thread-summary-switch")
+        with row("Liste de mails compacte", "Une ligne par mail : expéditeur, objet et date, sans résumé de l'IA ni pastilles (sauf « Urgent »). Les actions apparaissent au survol."):
+            ui.switch(value=ui_zoom.compact(), on_change=lambda e: ui_zoom.set_compact(bool(e.value))).props("dense").mark("density-switch")
 
-    weather_settings()
-    feed_settings()
-    pet_settings()
+    with card("Envoi", "send"):
+        with row("Délai pour annuler un envoi", "Après « Envoyer », le message attend ce délai : le bouton « Annuler » le rappelle comme brouillon.", "220px"):
+            ui.select({0: "Aucun (envoi immédiat)", 5: "5 secondes", 10: "10 secondes", 20: "20 secondes", 30: "30 secondes"},
+                      value=min((0, 5, 10, 20, 30), key=lambda v: abs(v - outgoing.undo_delay())),
+                      on_change=lambda e: db.kv_set("undo_delay", str(e.value))).props("outlined dense").classes("w-full")
 
-    ui.label("Signature").classes("text-subtitle2 q-mt-md")
-    ui.switch("Ajouter ma signature à mes messages et à mes réponses").bind_value(f, "SIG_ON")
-    make_editor(f["SIG_HTML"], lambda e: f.__setitem__("SIG_HTML", e.value or ""), "110px", source=True)
-    ui.label("Mise en forme libre (police, couleurs, liens, image de logo…). Elle est insérée dans l'éditeur, où vous pouvez la modifier.").classes("text-caption text-grey")
-    ui.label("Signature de Noël").classes("text-subtitle2 q-mt-md")
-    ui.switch("Utiliser automatiquement une signature de Noël en décembre", value=compose.christmas_auto(),
-              on_change=lambda e: db.kv_set("sig_xmas_auto", "1" if e.value else "0")).props("dense").mark("sig-xmas-auto")
-    xmas = ui.select({k: v[0] for k, v in compose.all_models().items()}, value=compose.christmas_model() or None, label="Modèle utilisé en décembre",
-                     on_change=lambda e: e.value and db.kv_set("sig_xmas_model", e.value)).props("outlined dense stack-label").classes("w-full").mark("sig-xmas-model")
+    with card("Signature", "draw"):
+        with row("Ajouter ma signature à mes messages et à mes réponses"):
+            ui.switch().props("dense").bind_value(f, "SIG_ON")
+        with row():
+            make_editor(f["SIG_HTML"], lambda e: f.__setitem__("SIG_HTML", e.value or ""), "110px", source=True)
+            ui.label("Mise en forme libre (police, couleurs, liens, image de logo…). Elle est insérée dans l'éditeur, où vous pouvez la modifier.").classes("text-caption text-grey")
+        with row("Signature de Noël en décembre", "Utilise automatiquement le modèle choisi ci-dessous pendant tout le mois de décembre."):
+            ui.switch(value=compose.christmas_auto(), on_change=lambda e: db.kv_set("sig_xmas_auto", "1" if e.value else "0")).props("dense").mark("sig-xmas-auto")
+        with row("Modèle utilisé en décembre", "", "220px"):
+            xmas = ui.select({k: v[0] for k, v in compose.all_models().items()}, value=compose.christmas_model() or None,
+                             on_change=lambda e: e.value and db.kv_set("sig_xmas_model", e.value)).props("outlined dense").classes("w-full").mark("sig-xmas-model")
 
-    def models_changed() -> None:
-        xmas.set_options({k: v[0] for k, v in compose.all_models().items()}, value=compose.christmas_model() or None)
+        def models_changed() -> None:
+            xmas.set_options({k: v[0] for k, v in compose.all_models().items()}, value=compose.christmas_model() or None)
 
-    ui.button("Mes modèles de signature…", icon="celebration", on_click=lambda: signature_models_dialog(None, models_changed)).props("outline no-caps dense").classes("q-mt-sm").mark("sig-models-open")
-    ui.label("À la rédaction, le bouton « Modèle de signature » permet d'en choisir un autre, ou de revenir à la vôtre, message par message (réponses et transferts compris).").classes("text-caption text-grey")
+        with row("Mes modèles de signature", "À la rédaction, le bouton « Modèle de signature » permet d'en choisir un autre, ou de revenir à la vôtre, message par message (réponses et transferts compris)."):
+            ui.button("Gérer…", icon="celebration", on_click=lambda: signature_models_dialog(None, models_changed)).props("outline no-caps dense").mark("sig-models-open")
+
+    with card("Météo, flux et mascotte", "widgets"):
+        with row():
+            weather_settings()
+            feed_settings()
+            pet_settings()
 
 
 def _tab_dos(cfgs, dlg, on_folders) -> None:
     """Onglet « Dossiers »."""
-    ui.label("Dossiers").classes("text-h6").style("font-weight:700")
+    page_title("Dossiers")
     ui.label("Choisissez les dossiers affichés dans l'application, boîte par boîte :").classes("text-caption text-grey")
 
     async def open_folders(a: str) -> None:
@@ -380,7 +391,7 @@ def _tab_dos(cfgs, dlg, on_folders) -> None:
 
 def _tab_ia(f) -> None:
     """Onglet « Intelligence artificielle »."""
-    ui.label("Intelligence artificielle").classes("text-h6").style("font-weight:700")
+    page_title("Intelligence artificielle")
     ui.switch("Activer les fonctions IA (résumés, tri, brouillons, brief)").bind_value(f, "AI_ENABLED")
     if not config.ai_has_key():
         ui.label("Aucune clé d'API n'est enregistrée : les fonctions IA restent masquées. Elles apparaissent dès que vous ajoutez une clé ci-dessous "
@@ -490,214 +501,217 @@ def _tab_ia(f) -> None:
 
 def _tab_prm(f, host) -> None:
     """Onglet « Consignes de l'IA »."""
-    ui.label("Consignes de l'IA").classes("text-h6").style("font-weight:700")
+    page_title("Consignes de l'IA")
     if not config.ai_enabled():
         return ui.label("Ces consignes règlent le travail de l'IA. Elles apparaissent dès que les fonctions IA sont actives : ajoutez une clé d'API dans "
                         "l'onglet « Intelligence artificielle ».").classes("text-caption text-grey")
-    with ui.column().classes("w-full gap-1"):
-        ui.label("Vous décidez des critères. Le format des réponses de l'IA est géré par l'application, pour que rien ne casse.").classes("text-caption text-grey")
-        accounts = config.load_accounts()
-        if len(accounts) > 1:
-            def set_brief(k: str, on: bool) -> None:
-                off = queries.brief_off() - {k} if on else queries.brief_off() | {k}
-                db.kv_set("brief_off", json.dumps(sorted(off)))
-                db.kv_set("brief:sig", "")  # le brief est réécrit avec les boîtes retenues
-            ui.label("Boîtes prises en compte dans le brief du jour").classes("text-subtitle2 q-mt-sm").style("font-weight:700")
-            for k, acc in accounts.items():
-                ui.switch(acc.label, value=k not in queries.brief_off(), on_change=lambda e, k=k: set_brief(k, e.value)).props("dense").mark(f"brief-account-{k}")
-            ui.label("Une boîte décochée reste visible partout ailleurs ; seul le brief du jour (liste, synthèse et résumé quotidien) l'ignore.").classes("text-caption text-grey")
-        boxes: dict = {}
-        for key, title, hint in (
-                ("analyze", "Tri et résumé des mails reçus", ""),
-                ("brief", "Brief du jour : quoi mettre en priorité", ""),
-                ("draft", "Style des réponses et des nouveaux mails", ""),
-                ("rules", "Mes règles personnelles (tri, brief et réponses)",
-                 "ex : Un mail de mon banquier est toujours urgent.\nLes messages de Dupont sans question sont de l'information.")):
-            boxes[key] = ui.textarea(title, placeholder=hint).bind_value(f, f"P_{key}").props("outlined autogrow stack-label").classes("w-full q-mt-sm")
-            ui.button("Rétablir l'origine", icon="restart_alt",
-                      on_click=lambda _, k=key: boxes[k].set_value(ai.default_text(k))).props("flat dense no-caps size=sm")
+    with card("Consignes données à l'IA", "tune", padded=True):
+        with ui.column().classes("w-full gap-1"):
+            ui.label("Vous décidez des critères. Le format des réponses de l'IA est géré par l'application, pour que rien ne casse.").classes("text-caption text-grey")
+            accounts = config.load_accounts()
+            if len(accounts) > 1:
+                def set_brief(k: str, on: bool) -> None:
+                    off = queries.brief_off() - {k} if on else queries.brief_off() | {k}
+                    db.kv_set("brief_off", json.dumps(sorted(off)))
+                    db.kv_set("brief:sig", "")  # le brief est réécrit avec les boîtes retenues
+                ui.label("Boîtes prises en compte dans le brief du jour").classes("text-subtitle2 q-mt-sm").style("font-weight:700")
+                for k, acc in accounts.items():
+                    ui.switch(acc.label, value=k not in queries.brief_off(), on_change=lambda e, k=k: set_brief(k, e.value)).props("dense").mark(f"brief-account-{k}")
+                ui.label("Une boîte décochée reste visible partout ailleurs ; seul le brief du jour (liste, synthèse et résumé quotidien) l'ignore.").classes("text-caption text-grey")
+            boxes: dict = {}
+            for key, title, hint in (
+                    ("analyze", "Tri et résumé des mails reçus", ""),
+                    ("brief", "Brief du jour : quoi mettre en priorité", ""),
+                    ("draft", "Style des réponses et des nouveaux mails", ""),
+                    ("rules", "Mes règles personnelles (tri, brief et réponses)",
+                     "ex : Un mail de mon banquier est toujours urgent.\nLes messages de Dupont sans question sont de l'information.")):
+                boxes[key] = ui.textarea(title, placeholder=hint).bind_value(f, f"P_{key}").props("outlined autogrow stack-label").classes("w-full q-mt-sm")
+                ui.button("Rétablir l'origine", icon="restart_alt",
+                          on_click=lambda _, k=key: boxes[k].set_value(ai.default_text(k))).props("flat dense no-caps size=sm")
 
-        with db.conn() as c:
-            recent = {r["id"]: f"{(r['sender_name'] or r['sender'])[:22]} — {r['subject'][:42]}" for r in c.execute(
-                f"SELECT id, sender, sender_name, subject FROM messages WHERE folder='INBOX' AND {queries.enabled_sql()} ORDER BY is_read ASC, date DESC LIMIT 12")}
-        ui.label("Essayer ces consignes avant de les enregistrer").classes("text-caption q-mt-md")
-        f["TEST_MAIL"] = next(iter(recent), None)
-        ui.select(recent, label="Mail d'essai").bind_value(f, "TEST_MAIL").props("outlined dense options-dense stack-label").classes("w-full")
+            with db.conn() as c:
+                recent = {r["id"]: f"{(r['sender_name'] or r['sender'])[:22]} — {r['subject'][:42]}" for r in c.execute(
+                    f"SELECT id, sender, sender_name, subject FROM messages WHERE folder='INBOX' AND {queries.enabled_sql()} ORDER BY is_read ASC, date DESC LIMIT 12")}
+            ui.label("Essayer ces consignes avant de les enregistrer").classes("text-caption q-mt-md")
+            f["TEST_MAIL"] = next(iter(recent), None)
+            ui.select(recent, label="Mail d'essai").bind_value(f, "TEST_MAIL").props("outlined dense options-dense stack-label").classes("w-full")
 
-        async def test_prompts() -> None:
-            m = queries.get_message(f["TEST_MAIL"]) if f["TEST_MAIL"] else None
-            if not m:
-                return ui.notify("Aucun mail à essayer.", type="warning")
-            ui.notify("Essai en cours…")
-            try:
-                d = await run.io_bound(ai.test_analyze, m, f["P_analyze"], f["P_rules"])
-            except ai.AIError as e:
-                return ui.notify(str(e), type="negative")
-            with host, ui.dialog() as td, ui.card().style("width:860px;max-width:96vw"):
-                ui.label("Essai de vos consignes").classes("text-h6")
-                ui.label(f"Mail : {m['subject']}").classes("text-caption text-grey")
-                ui.label(d["summary"]).classes("q-mt-sm")
-                ui.label(f"Catégorie : {CAT.get(d['category'], d['category'])} · Priorité : {d['priority']} · "
-                         f"Réponse attendue : {'oui' if d['needs_reply'] else 'non'}").classes("text-body2")
-                ui.label("Suggestion : " + d["suggested"]).classes("text-body2")
-                ui.label("Rien n'est enregistré : c'est un simple essai.").classes("text-caption text-grey")
-                ui.button("Fermer", on_click=td.close).props("flat no-caps")
-            td.open()
+            async def test_prompts() -> None:
+                m = queries.get_message(f["TEST_MAIL"]) if f["TEST_MAIL"] else None
+                if not m:
+                    return ui.notify("Aucun mail à essayer.", type="warning")
+                ui.notify("Essai en cours…")
+                try:
+                    d = await run.io_bound(ai.test_analyze, m, f["P_analyze"], f["P_rules"])
+                except ai.AIError as e:
+                    return ui.notify(str(e), type="negative")
+                with host, ui.dialog() as td, ui.card().style("width:860px;max-width:96vw"):
+                    ui.label("Essai de vos consignes").classes("text-h6")
+                    ui.label(f"Mail : {m['subject']}").classes("text-caption text-grey")
+                    ui.label(d["summary"]).classes("q-mt-sm")
+                    ui.label(f"Catégorie : {CAT.get(d['category'], d['category'])} · Priorité : {d['priority']} · "
+                             f"Réponse attendue : {'oui' if d['needs_reply'] else 'non'}").classes("text-body2")
+                    ui.label("Suggestion : " + d["suggested"]).classes("text-body2")
+                    ui.label("Rien n'est enregistré : c'est un simple essai.").classes("text-caption text-grey")
+                    ui.button("Fermer", on_click=td.close).props("flat no-caps")
+                td.open()
 
-        async def reanalyze() -> None:
-            n = queries.reanalyze_count()
-            pin, pout = aipolicy.price_per_million(config.model("ANALYZE"))
-            cost = n * (1500 * pin + 150 * pout) / 1_000_000
-            with host, ui.dialog() as rd, ui.card().classes("w-[460px] max-w-full"):
-                ui.label(f"Réanalyser {n} mail(s) avec vos consignes enregistrées ?").classes("text-subtitle1")
-                ui.label(f"Coût estimé : environ {cost:.2f} $ ({config.model('ANALYZE')}). L'analyse se fait en arrière-plan.").classes("text-caption text-grey")
-                ui.label("Enregistrez d'abord vos consignes : seules les consignes enregistrées sont utilisées.").classes("text-caption text-grey")
-                with ui.row().classes("justify-end w-full"):
-                    ui.button("Annuler", on_click=lambda: rd.submit(False)).props("flat no-caps")
-                    ui.button("Réanalyser", on_click=lambda: rd.submit(True)).props("unelevated no-caps color=primary")
-            if n and await rd:
-                queries.reanalyze_reset()
-                ui.notify(f"{n} mails remis en file d'attente.", type="positive")
+            async def reanalyze() -> None:
+                n = queries.reanalyze_count()
+                pin, pout = aipolicy.price_per_million(config.model("ANALYZE"))
+                cost = n * (1500 * pin + 150 * pout) / 1_000_000
+                with host, ui.dialog() as rd, ui.card().classes("w-[460px] max-w-full"):
+                    ui.label(f"Réanalyser {n} mail(s) avec vos consignes enregistrées ?").classes("text-subtitle1")
+                    ui.label(f"Coût estimé : environ {cost:.2f} $ ({config.model('ANALYZE')}). L'analyse se fait en arrière-plan.").classes("text-caption text-grey")
+                    ui.label("Enregistrez d'abord vos consignes : seules les consignes enregistrées sont utilisées.").classes("text-caption text-grey")
+                    with ui.row().classes("justify-end w-full"):
+                        ui.button("Annuler", on_click=lambda: rd.submit(False)).props("flat no-caps")
+                        ui.button("Réanalyser", on_click=lambda: rd.submit(True)).props("unelevated no-caps color=primary")
+                if n and await rd:
+                    queries.reanalyze_reset()
+                    ui.notify(f"{n} mails remis en file d'attente.", type="positive")
 
-        with ui.row().classes("gap-2 q-mt-sm"):
-            ui.button("Essayer", icon="science", on_click=test_prompts).props("outline no-caps dense")
-            ui.button("Réanalyser les mails…", icon="refresh", on_click=reanalyze).props("outline no-caps dense")
+            with ui.row().classes("gap-2 q-mt-sm"):
+                ui.button("Essayer", icon="science", on_click=test_prompts).props("outline no-caps dense")
+                ui.button("Réanalyser les mails…", icon="refresh", on_click=reanalyze).props("outline no-caps dense")
 
 
 def _tab_rules(cfgs, host) -> None:
     """Onglet « Règles de tri automatiques »."""
     from mailia import rules as rules_mod
-    ui.label("Règles de tri automatiques").classes("text-h6").style("font-weight:700")
+    page_title("Règles de tri automatiques")
     ui.label("Écrivez une règle comme vous la diriez à un assistant. L'IA la traduit une seule fois en règle précise, que vous vérifiez avant de "
              "l'enregistrer. Ensuite elle s'applique sans IA, aux nouveaux mails seulement : marquer comme lu, déplacer vers un dossier existant, "
              "épingler. Aucune règle ne supprime de mail.").classes("text-caption text-grey")
 
-    @ui.refreshable
-    def rules_list() -> None:
-        rs = rules_mod.list_rules()
-        if not rs:
-            ui.label("Aucune règle pour l'instant.").classes("rmeta")
-        for r in rs:
-            with ui.card().classes("w-full").props("flat bordered"):
-                ui.label(f"« {r['text']} »").style("font-weight:600")
-                ui.label(rules_mod.describe(r["spec"])).classes("text-body2")
-                with ui.row().classes("w-full items-center no-wrap gap-2"):
-                    ui.switch("Active", value=bool(r["active"]), on_change=lambda e, i=r["id"]: rules_mod.set_active(i, bool(e.value))).props("dense")
-                    ui.label(f"appliquée {r['hits']} fois").classes("rmeta col")
+    with card("Mes règles", "rule", padded=True):
+        @ui.refreshable
+        def rules_list() -> None:
+            rs = rules_mod.list_rules()
+            if not rs:
+                ui.label("Aucune règle pour l'instant.").classes("rmeta")
+            for r in rs:
+                with ui.card().classes("w-full").props("flat bordered"):
+                    ui.label(f"« {r['text']} »").style("font-weight:600")
+                    ui.label(rules_mod.describe(r["spec"])).classes("text-body2")
+                    with ui.row().classes("w-full items-center no-wrap gap-2"):
+                        ui.switch("Active", value=bool(r["active"]), on_change=lambda e, i=r["id"]: rules_mod.set_active(i, bool(e.value))).props("dense")
+                        ui.label(f"appliquée {r['hits']} fois").classes("rmeta col")
 
-                    async def backlog(r=r) -> None:
-                        n = await run.io_bound(rules_mod.preview_count, r["spec"], 500)
-                        if not n:
-                            return ui.notify("Aucun mail déjà présent ne correspond à cette règle.")
-                        with host, ui.dialog() as cd, ui.card().style("width:480px;max-width:96vw"):
-                            ui.label(f"Appliquer cette règle à {n} mail(s) déjà présent(s) ?").classes("text-h6")
-                            ui.label(rules_mod.describe(r["spec"])).classes("text-body2")
-                            with ui.row().classes("justify-end w-full gap-2"):
-                                ui.button("Annuler", on_click=lambda: cd.submit(False)).props("flat no-caps")
-                                ui.button("Appliquer", on_click=lambda: cd.submit(True)).props("unelevated no-caps color=primary")
-                        if await cd:
-                            done = await run.io_bound(rules_mod.apply_existing, r["id"])
-                            ui.notify(f"Règle appliquée à {done} mail(s).", type="positive")
-                            rules_list.refresh()
+                        async def backlog(r=r) -> None:
+                            n = await run.io_bound(rules_mod.preview_count, r["spec"], 500)
+                            if not n:
+                                return ui.notify("Aucun mail déjà présent ne correspond à cette règle.")
+                            with host, ui.dialog() as cd, ui.card().style("width:480px;max-width:96vw"):
+                                ui.label(f"Appliquer cette règle à {n} mail(s) déjà présent(s) ?").classes("text-h6")
+                                ui.label(rules_mod.describe(r["spec"])).classes("text-body2")
+                                with ui.row().classes("justify-end w-full gap-2"):
+                                    ui.button("Annuler", on_click=lambda: cd.submit(False)).props("flat no-caps")
+                                    ui.button("Appliquer", on_click=lambda: cd.submit(True)).props("unelevated no-caps color=primary")
+                            if await cd:
+                                done = await run.io_bound(rules_mod.apply_existing, r["id"])
+                                ui.notify(f"Règle appliquée à {done} mail(s).", type="positive")
+                                rules_list.refresh()
 
-                    ui.button("Appliquer aux mails existants", icon="playlist_add_check", on_click=backlog).props("flat dense no-caps size=sm")
-                    ui.button(icon="delete_outline", on_click=lambda _, i=r["id"]: (rules_mod.delete(i), rules_list.refresh())).props(
-                        "flat dense round color=negative").tooltip("Supprimer la règle")
+                        ui.button("Appliquer aux mails existants", icon="playlist_add_check", on_click=backlog).props("flat dense no-caps size=sm")
+                        ui.button(icon="delete_outline", on_click=lambda _, i=r["id"]: (rules_mod.delete(i), rules_list.refresh())).props(
+                            "flat dense round color=negative").tooltip("Supprimer la règle")
 
-    rules_list()
-    if not config.ai_enabled():
-        ui.label("Créer une règle passe par l'IA, qui traduit votre phrase en règle précise. Ajoutez une clé d'API dans l'onglet « Intelligence artificielle » "
-                 "pour l'activer.").classes("text-caption text-grey q-mt-md")
-    else:
-        ui.label("Nouvelle règle").classes("text-subtitle2 q-mt-md")
-        rule_text = ui.textarea(placeholder="ex : Les newsletters de BUT, je les marque comme lues et je les range dans Archive").props(
-            "outlined autogrow stack-label").classes("w-full")
-        proposal = ui.column().classes("w-full gap-1")
+        rules_list()
+        if not config.ai_enabled():
+            ui.label("Créer une règle passe par l'IA, qui traduit votre phrase en règle précise. Ajoutez une clé d'API dans l'onglet « Intelligence artificielle » "
+                     "pour l'activer.").classes("text-caption text-grey q-mt-md")
+        else:
+            ui.label("Nouvelle règle").classes("text-subtitle2 q-mt-md")
+            rule_text = ui.textarea(placeholder="ex : Les newsletters de BUT, je les marque comme lues et je les range dans Archive").props(
+                "outlined autogrow stack-label").classes("w-full")
+            proposal = ui.column().classes("w-full gap-1")
 
-        async def rule_interpret() -> None:
-            if not config.ai_enabled():
-                return ui.notify("Activez d'abord les fonctions IA.", type="warning")
-            if not (rule_text.value or "").strip():
-                return
-            proposal.clear()
-            with proposal:
-                ui.spinner(size="20px")
-            try:
-                spec = await run.io_bound(rules_mod.interpret, rule_text.value)
-            except ai.AIError as e:
+            async def rule_interpret() -> None:
+                if not config.ai_enabled():
+                    return ui.notify("Activez d'abord les fonctions IA.", type="warning")
+                if not (rule_text.value or "").strip():
+                    return
                 proposal.clear()
                 with proposal:
-                    ui.label(str(e)).classes("text-negative")
-                return
-            n = await run.io_bound(rules_mod.preview_count, spec)
-            proposal.clear()
-            with proposal:
-                with ui.element("div").classes("aicard"):
-                    ui.label("✦ Voici comment j'ai compris la règle").classes("tag")
-                    ui.label(rules_mod.describe(spec)).classes("q-mt-xs").style("font-weight:600")
-                    if spec["note"]:
-                        ui.label("Remarque : " + spec["note"]).classes("sub")
-                    ui.label(f"Parmi vos mails récents, {n} auraient été concernés.").classes("sub")
-                    with ui.row().classes("gap-2 q-mt-sm"):
-                        def keep() -> None:
-                            rules_mod.save(rule_text.value, spec)
-                            rule_text.set_value("")
-                            proposal.clear()
-                            rules_list.refresh()
-                            ui.notify("Règle enregistrée : elle s'applique aux nouveaux mails.", type="positive")
-                        ui.button("Enregistrer cette règle", icon="check", on_click=keep).props("unelevated no-caps dense color=primary")
-                        ui.button("Annuler", on_click=proposal.clear).props("flat no-caps dense")
+                    ui.spinner(size="20px")
+                try:
+                    spec = await run.io_bound(rules_mod.interpret, rule_text.value)
+                except ai.AIError as e:
+                    proposal.clear()
+                    with proposal:
+                        ui.label(str(e)).classes("text-negative")
+                    return
+                n = await run.io_bound(rules_mod.preview_count, spec)
+                proposal.clear()
+                with proposal:
+                    with ui.element("div").classes("aicard"):
+                        ui.label("✦ Voici comment j'ai compris la règle").classes("tag")
+                        ui.label(rules_mod.describe(spec)).classes("q-mt-xs").style("font-weight:600")
+                        if spec["note"]:
+                            ui.label("Remarque : " + spec["note"]).classes("sub")
+                        ui.label(f"Parmi vos mails récents, {n} auraient été concernés.").classes("sub")
+                        with ui.row().classes("gap-2 q-mt-sm"):
+                            def keep() -> None:
+                                rules_mod.save(rule_text.value, spec)
+                                rule_text.set_value("")
+                                proposal.clear()
+                                rules_list.refresh()
+                                ui.notify("Règle enregistrée : elle s'applique aux nouveaux mails.", type="positive")
+                            ui.button("Enregistrer cette règle", icon="check", on_click=keep).props("unelevated no-caps dense color=primary")
+                            ui.button("Annuler", on_click=proposal.clear).props("flat no-caps dense")
 
-        ui.button("✦ Interpréter la règle", on_click=rule_interpret).props("outline no-caps color=primary")
+            ui.button("✦ Interpréter la règle", on_click=rule_interpret).props("outline no-caps color=primary")
 
-    ews_rules = {k: c.label for k, c in cfgs.items() if c.kind == "ews" and c.password}
-    if ews_rules:
-        ui.separator().classes("q-mt-md")
-        ui.label("Règles définies sur le serveur Exchange").classes("text-h6").style("font-weight:700")
-        ui.label("Ce sont les règles d'Outlook, appliquées par le serveur même quand l'appli est fermée. Elles s'affichent ici en lecture seule : "
-                 "pour les créer, les tester et les modifier, ouvrez la vue « Règles de tri » dans la colonne de gauche.").classes("text-caption text-grey")
-        srv = ui.column().classes("w-full gap-2")
+    with card("Règles définies sur le serveur Exchange", "dns", padded=True):
+        ews_rules = {k: c.label for k, c in cfgs.items() if c.kind == "ews" and c.password}
+        if ews_rules:
+            ui.label("Ce sont les règles d'Outlook, appliquées par le serveur même quand l'appli est fermée. Elles s'affichent ici en lecture seule : "
+                     "pour les créer, les tester et les modifier, ouvrez la vue « Règles de tri » dans la colonne de gauche.").classes("text-caption text-grey")
+            srv = ui.column().classes("w-full gap-2")
 
-        async def srv_load(acct: str) -> None:
-            srv.clear()
-            with srv:
-                ui.spinner(size="20px")
-            try:
-                rows = await run.io_bound(sync.exchange_rules, acct)
-            except Exception as e:
+            async def srv_load(acct: str) -> None:
                 srv.clear()
                 with srv:
-                    ui.label(f"Lecture impossible : {e}").classes("text-negative")
-                return
-            srv.clear()
-            with srv:
-                if not rows:
-                    ui.label("Aucune règle sur ce serveur.").classes("rmeta")
-                for r in rows:
-                    with ui.card().classes("w-full").props("flat bordered"):
-                        with ui.row().classes("items-center no-wrap gap-2 w-full"):
-                            ui.label(r["name"]).style("font-weight:600").classes("col")
-                            ui.label("active" if r["enabled"] else "désactivée").classes("badge" + ("" if r["enabled"] else " p3"))
-                        if r["if"] or r["then"]:
-                            txt = "Si " + (" ET ".join(r["if"]) or "tout message") + " → " + (", ".join(r["then"]) or "aucune action") + "."
-                            if r["except"]:
-                                txt += " Sauf si " + " OU ".join(r["except"]) + "."
-                            ui.label(txt).classes("text-body2")
-                        if r["unsupported"]:
-                            ui.label("Cette règle n'est pas entièrement lisible depuis l'appli ou comporte une erreur : vérifiez-la dans Outlook.").classes("rmeta")
+                    ui.spinner(size="20px")
+                try:
+                    rows = await run.io_bound(sync.exchange_rules, acct)
+                except Exception as e:
+                    srv.clear()
+                    with srv:
+                        ui.label(f"Lecture impossible : {e}").classes("text-negative")
+                    return
+                srv.clear()
+                with srv:
+                    if not rows:
+                        ui.label("Aucune règle sur ce serveur.").classes("rmeta")
+                    for r in rows:
+                        with ui.card().classes("w-full").props("flat bordered"):
+                            with ui.row().classes("items-center no-wrap gap-2 w-full"):
+                                ui.label(r["name"]).style("font-weight:600").classes("col")
+                                ui.label("active" if r["enabled"] else "désactivée").classes("badge" + ("" if r["enabled"] else " p3"))
+                            if r["if"] or r["then"]:
+                                txt = "Si " + (" ET ".join(r["if"]) or "tout message") + " → " + (", ".join(r["then"]) or "aucune action") + "."
+                                if r["except"]:
+                                    txt += " Sauf si " + " OU ".join(r["except"]) + "."
+                                ui.label(txt).classes("text-body2")
+                            if r["unsupported"]:
+                                ui.label("Cette règle n'est pas entièrement lisible depuis l'appli ou comporte une erreur : vérifiez-la dans Outlook.").classes("rmeta")
 
-        with ui.row().classes("items-center gap-2"):
-            if len(ews_rules) > 1:
-                srv_acct = ui.select(ews_rules, value=next(iter(ews_rules)), label="Boîte").props("outlined dense stack-label")
-                ui.button("Afficher", icon="visibility", on_click=lambda: srv_load(srv_acct.value)).props("outline no-caps dense color=primary")
-            else:
-                ui.button("Afficher les règles du serveur", icon="visibility", on_click=lambda: srv_load(next(iter(ews_rules)))).props(
-                    "outline no-caps dense color=primary")
+            with ui.row().classes("items-center gap-2"):
+                if len(ews_rules) > 1:
+                    srv_acct = ui.select(ews_rules, value=next(iter(ews_rules)), label="Boîte").props("outlined dense stack-label")
+                    ui.button("Afficher", icon="visibility", on_click=lambda: srv_load(srv_acct.value)).props("outline no-caps dense color=primary")
+                else:
+                    ui.button("Afficher les règles du serveur", icon="visibility", on_click=lambda: srv_load(next(iter(ews_rules)))).props(
+                        "outline no-caps dense color=primary")
+        else:
+            ui.label("Disponible pour les boîtes Exchange configurées.").classes("text-caption text-grey")
 
 
 def _tab_abs(cfgs, host, tabs) -> None:
     """Onglet « Absence (Exchange) »."""
-    ui.label("Réponse automatique d'absence").classes("text-h6").style("font-weight:700")
+    page_title("Réponse automatique d'absence")
     ews = {k: c.label for k, c in cfgs.items() if c.kind == "ews" and c.password}
     if not ews:
         ui.label("Disponible pour les boîtes Exchange configurées.").classes("text-caption text-grey")
@@ -761,7 +775,7 @@ def _tab_abs(cfgs, host, tabs) -> None:
 
 def _tab_cal() -> None:
     """Onglet « Agenda »."""
-    ui.label("Agenda").classes("text-h6").style("font-weight:700")
+    page_title("Agenda")
     ui.label("Où l'appli ajoute vos rendez-vous (bouton « agenda » d'un message, invitations acceptées).").classes("text-caption text-grey")
     cal_state = {"backend": config.calendar_backend(), "cid": config.env("OAUTH_GOOGLE_CLIENT_ID"), "csec": "", "busy": False}
 
@@ -770,67 +784,68 @@ def _tab_cal() -> None:
         ui.notify("Agenda : " + ("Google Agenda" if e.value == "google" else "Exchange"), type="positive")
         google_box.set_visibility(e.value == "google")
 
-    ui.toggle({"exchange": "Exchange", "google": "Google Agenda"}, value=cal_state["backend"], on_change=set_backend).props("no-caps unelevated")
-    ui.label("Exchange : l'agenda de votre boîte Exchange (nécessite un compte Exchange). Google Agenda : fonctionne avec n'importe quelle boîte mail.").classes("text-caption text-grey")
-    google_box = ui.column().classes("w-full gap-2 q-mt-sm")
-    google_box.set_visibility(cal_state["backend"] == "google")
-    with google_box:
-        status = ui.label().style("font-weight:600")
+    with card("Agenda utilisé", "event", padded=True):
+        ui.toggle({"exchange": "Exchange", "google": "Google Agenda"}, value=cal_state["backend"], on_change=set_backend).props("no-caps unelevated")
+        ui.label("Exchange : l'agenda de votre boîte Exchange (nécessite un compte Exchange). Google Agenda : fonctionne avec n'importe quelle boîte mail.").classes("text-caption text-grey")
+        google_box = ui.column().classes("w-full gap-2 q-mt-sm")
+        google_box.set_visibility(cal_state["backend"] == "google")
+        with google_box:
+            status = ui.label().style("font-weight:600")
 
-        def refresh_status() -> None:
-            status.set_text("✓ Google Agenda est connecté." if gcal.connected() else "Google Agenda n'est pas connecté.")
+            def refresh_status() -> None:
+                status.set_text("✓ Google Agenda est connecté." if gcal.connected() else "Google Agenda n'est pas connecté.")
 
-        refresh_status()
-        ui.input("Identifiant client Google (ID client OAuth)").bind_value(cal_state, "cid").props("outlined dense stack-label").classes("w-full")
-        ui.input("Secret client Google", password=True, password_toggle_button=True,
-                 placeholder=state(bool(config.env("OAUTH_GOOGLE_CLIENT_SECRET")))).bind_value(cal_state, "csec").props("outlined dense stack-label").classes("w-full")
+            refresh_status()
+            ui.input("Identifiant client Google (ID client OAuth)").bind_value(cal_state, "cid").props("outlined dense stack-label").classes("w-full")
+            ui.input("Secret client Google", password=True, password_toggle_button=True,
+                     placeholder=state(bool(config.env("OAUTH_GOOGLE_CLIENT_SECRET")))).bind_value(cal_state, "csec").props("outlined dense stack-label").classes("w-full")
 
-        async def connect_google() -> None:
-            if cal_state["busy"]:
-                return
-            cid = (cal_state["cid"] or "").strip()
-            if not cid or not (cal_state["csec"].strip() or config.env("OAUTH_GOOGLE_CLIENT_SECRET")):
-                return ui.notify("Renseignez l'ID client et le secret client Google (voir l'aide ci-dessous).", type="warning")
-            config.write_env({"OAUTH_GOOGLE_CLIENT_ID": cid, **({"OAUTH_GOOGLE_CLIENT_SECRET": cal_state["csec"].strip()} if cal_state["csec"].strip() else {})})
-            cal_state["busy"] = True
-            ui.notify("Le navigateur s'ouvre : autorisez l'accès à votre agenda, puis revenez ici.", multi_line=True)
-            try:
-                await run.io_bound(gcal.connect)
-            except Exception as e:
-                ui.notify(f"Connexion impossible : {e}", type="negative", multi_line=True)
-            else:
+            async def connect_google() -> None:
+                if cal_state["busy"]:
+                    return
+                cid = (cal_state["cid"] or "").strip()
+                if not cid or not (cal_state["csec"].strip() or config.env("OAUTH_GOOGLE_CLIENT_SECRET")):
+                    return ui.notify("Renseignez l'ID client et le secret client Google (voir l'aide ci-dessous).", type="warning")
+                config.write_env({"OAUTH_GOOGLE_CLIENT_ID": cid, **({"OAUTH_GOOGLE_CLIENT_SECRET": cal_state["csec"].strip()} if cal_state["csec"].strip() else {})})
+                cal_state["busy"] = True
+                ui.notify("Le navigateur s'ouvre : autorisez l'accès à votre agenda, puis revenez ici.", multi_line=True)
+                try:
+                    await run.io_bound(gcal.connect)
+                except Exception as e:
+                    ui.notify(f"Connexion impossible : {e}", type="negative", multi_line=True)
+                else:
+                    ok, msg = await run.io_bound(gcal.test)
+                    ui.notify(msg, type="positive" if ok else "negative", multi_line=True)
+                finally:
+                    cal_state["busy"] = False
+                    cal_state["csec"] = ""
+                    refresh_status()
+
+            async def test_google() -> None:
                 ok, msg = await run.io_bound(gcal.test)
                 ui.notify(msg, type="positive" if ok else "negative", multi_line=True)
-            finally:
-                cal_state["busy"] = False
-                cal_state["csec"] = ""
+
+            def disconnect_google() -> None:
+                gcal.disconnect()
                 refresh_status()
+                ui.notify("Google Agenda déconnecté.", type="positive")
 
-        async def test_google() -> None:
-            ok, msg = await run.io_bound(gcal.test)
-            ui.notify(msg, type="positive" if ok else "negative", multi_line=True)
-
-        def disconnect_google() -> None:
-            gcal.disconnect()
-            refresh_status()
-            ui.notify("Google Agenda déconnecté.", type="positive")
-
-        with ui.row().classes("gap-2"):
-            ui.button("Connecter Google Agenda", icon="link", on_click=connect_google).props("unelevated no-caps color=primary")
-            ui.button("Tester", icon="bolt", on_click=test_google).props("outline no-caps")
-            ui.button("Déconnecter", icon="link_off", on_click=disconnect_google).props("flat no-caps")
-        ui.label("Comment obtenir l'ID client (une fois, gratuit) : console.cloud.google.com › créer un projet › « API et services » › "
-                 "activer « Google Calendar API » › « Écran de consentement OAuth » (type externe, vous comme utilisateur test) › « Identifiants » › "
-                 "créer un « ID client OAuth » de type « Application de bureau ». Copiez l'ID et le secret ici. Tant que l'écran de consentement est en "
-                 "mode « test », Google coupe la connexion après 7 jours : il suffit de reconnecter. La permission demandée est limitée aux "
-                 "rendez-vous (« calendar.events »).").classes("text-caption text-grey")
-        ui.button("Ouvrir la console Google Cloud", icon="open_in_new",
-                  on_click=lambda: ui.navigate.to("https://console.cloud.google.com/apis/credentials", new_tab=True)).props("flat no-caps dense size=sm")
+            with ui.row().classes("gap-2"):
+                ui.button("Connecter Google Agenda", icon="link", on_click=connect_google).props("unelevated no-caps color=primary")
+                ui.button("Tester", icon="bolt", on_click=test_google).props("outline no-caps")
+                ui.button("Déconnecter", icon="link_off", on_click=disconnect_google).props("flat no-caps")
+            ui.label("Comment obtenir l'ID client (une fois, gratuit) : console.cloud.google.com › créer un projet › « API et services » › "
+                     "activer « Google Calendar API » › « Écran de consentement OAuth » (type externe, vous comme utilisateur test) › « Identifiants » › "
+                     "créer un « ID client OAuth » de type « Application de bureau ». Copiez l'ID et le secret ici. Tant que l'écran de consentement est en "
+                     "mode « test », Google coupe la connexion après 7 jours : il suffit de reconnecter. La permission demandée est limitée aux "
+                     "rendez-vous (« calendar.events »).").classes("text-caption text-grey")
+            ui.button("Ouvrir la console Google Cloud", icon="open_in_new",
+                      on_click=lambda: ui.navigate.to("https://console.cloud.google.com/apis/credentials", new_tab=True)).props("flat no-caps dense size=sm")
 
 
 def _tab_stats(dlg=None, on_open=None) -> None:
     """Onglet « Statistiques » : mails reçus, lus et envoyés, par boîte et par période."""
-    ui.label("Statistiques").classes("text-h6").style("font-weight:700")
+    page_title("Statistiques")
     state = {"account": "", "period": "12m"}
 
     async def go(mid: str) -> None:
@@ -914,139 +929,142 @@ def _tab_stats(dlg=None, on_open=None) -> None:
 
 def _tab_use(host) -> None:
     """Onglet « Utilisation et données »."""
-    ui.label("Utilisation et données").classes("text-h6").style("font-weight:700")
+    page_title("Utilisation et données")
     settings_ui.usage_panel()
     settings_ui.send_stats_panel()
-    ui.label(f"Données : {config.DATA_DIR}").classes("text-caption text-grey")
-    update_panel()
+    with card("Données et diagnostic", "insights", padded=True):
+        ui.label(f"Données : {config.DATA_DIR}").classes("text-caption text-grey")
+        update_panel()
 
-    async def backup_now() -> None:
-        try:
-            path = await run.io_bound(db.backup_now)
-        except Exception as e:
-            return ui.notify(f"Sauvegarde impossible : {e}", type="negative", multi_line=True)
-        ui.notify(f"Copie de la base enregistrée : {Path(path).name}", type="positive")
-        reveal(Path(path))
+        async def backup_now() -> None:
+            try:
+                path = await run.io_bound(db.backup_now)
+            except Exception as e:
+                return ui.notify(f"Sauvegarde impossible : {e}", type="negative", multi_line=True)
+            ui.notify(f"Copie de la base enregistrée : {Path(path).name}", type="positive")
+            reveal(Path(path))
 
-    with ui.row().classes("items-center gap-3"):
-        ui.switch("Copie automatique quotidienne de la base (5 dernières gardées)", value=db.kv_get("db_backup") != "0",
-                  on_change=lambda e: db.kv_set("db_backup", "1" if e.value else "0"))
-        ui.button("Sauvegarder maintenant", icon="save_alt", on_click=backup_now).props("outline no-caps dense")
-    def copy_diag() -> None:
-        ui.clipboard.write(logs.diagnostic())
-        ui.notify("Diagnostic copié (adresses et clés masquées) : collez-le dans votre message d'assistance.", type="positive", multi_line=True)
+        with ui.row().classes("items-center gap-3"):
+            ui.switch("Copie automatique quotidienne de la base (5 dernières gardées)", value=db.kv_get("db_backup") != "0",
+                      on_change=lambda e: db.kv_set("db_backup", "1" if e.value else "0"))
+            ui.button("Sauvegarder maintenant", icon="save_alt", on_click=backup_now).props("outline no-caps dense")
+        def copy_diag() -> None:
+            ui.clipboard.write(logs.diagnostic())
+            ui.notify("Diagnostic copié (adresses et clés masquées) : collez-le dans votre message d'assistance.", type="positive", multi_line=True)
 
-    with ui.row().classes("items-center gap-3"):
-        ui.button("Copier le diagnostic", icon="bug_report", on_click=copy_diag).props("outline no-caps dense").tooltip(
-            "Version, système, réglages généraux et dernières lignes du journal, sans aucun contenu de mail")
-        ui.button("Ouvrir le dossier du journal", icon="folder_open", on_click=lambda: reveal(logs.log_dir() / "mailia.log")).props("outline no-caps dense")
-        ui.button("Ouvrir le dossier des données", icon="folder_special", on_click=lambda: open_folder(config.DATA_DIR)).props("outline no-caps dense").mark(
-            "open-data").tooltip(str(config.DATA_DIR))
+        with ui.row().classes("items-center gap-3"):
+            ui.button("Copier le diagnostic", icon="bug_report", on_click=copy_diag).props("outline no-caps dense").tooltip(
+                "Version, système, réglages généraux et dernières lignes du journal, sans aucun contenu de mail")
+            ui.button("Ouvrir le dossier du journal", icon="folder_open", on_click=lambda: reveal(logs.log_dir() / "mailia.log")).props("outline no-caps dense")
+            ui.button("Ouvrir le dossier des données", icon="folder_special", on_click=lambda: open_folder(config.DATA_DIR)).props("outline no-caps dense").mark(
+                "open-data").tooltip(str(config.DATA_DIR))
 
-    async def measure() -> None:
-        ui.notify("Mesure en cours (quelques secondes)…")
-        bench = await run.io_bound(perf.benchmark)
-        try:
-            browser = await ui.run_javascript("navigator.userAgent", timeout=5)
-        except Exception:
-            browser = ""
-        text = logs.scrub(perf.report(bench, browser))
-        try:
-            (logs.log_dir() / "performance.txt").write_text(text, encoding="utf-8")
-        except OSError:
-            pass
-        with host, ui.dialog() as pd, ui.card().style("width:min(820px,96vw)"):
-            ui.label("Performances").classes("text-h6")
-            ui.label("Rapport sans aucun contenu de mail. Il est aussi enregistré dans le dossier du journal (performance.txt).").classes("text-caption text-grey")
-            ui.html("<pre style='margin:0;font-size:12px;white-space:pre-wrap;max-height:56vh;overflow:auto'>" + html.escape(text) + "</pre>")
-            with ui.row().classes("justify-end w-full gap-2"):
-                ui.button("Copier", icon="content_copy", on_click=lambda: (ui.clipboard.write(text), ui.notify("Rapport copié.", type="positive"))).props("outline no-caps")
-                ui.button("Fermer", on_click=pd.close).props("flat no-caps")
-        pd.open()
+        async def measure() -> None:
+            ui.notify("Mesure en cours (quelques secondes)…")
+            bench = await run.io_bound(perf.benchmark)
+            try:
+                browser = await ui.run_javascript("navigator.userAgent", timeout=5)
+            except Exception:
+                browser = ""
+            text = logs.scrub(perf.report(bench, browser))
+            try:
+                (logs.log_dir() / "performance.txt").write_text(text, encoding="utf-8")
+            except OSError:
+                pass
+            with host, ui.dialog() as pd, ui.card().style("width:min(820px,96vw)"):
+                ui.label("Performances").classes("text-h6")
+                ui.label("Rapport sans aucun contenu de mail. Il est aussi enregistré dans le dossier du journal (performance.txt).").classes("text-caption text-grey")
+                ui.html("<pre style='margin:0;font-size:12px;white-space:pre-wrap;max-height:56vh;overflow:auto'>" + html.escape(text) + "</pre>")
+                with ui.row().classes("justify-end w-full gap-2"):
+                    ui.button("Copier", icon="content_copy", on_click=lambda: (ui.clipboard.write(text), ui.notify("Rapport copié.", type="positive"))).props("outline no-caps")
+                    ui.button("Fermer", on_click=pd.close).props("flat no-caps")
+            pd.open()
 
-    with ui.row().classes("items-center gap-3"):
-        ui.button("Mesurer les performances", icon="speed", on_click=measure).props("outline no-caps dense").mark("perf-measure").tooltip(
-            "Chronomètre quelques opérations de cet ordinateur et affiche où le temps est perdu (démarrage, base de données, disque, antivirus…)")
-    ui.label("Les copies sont dans le dossier « backups » des données. Pour restaurer : fermez l'appli et remplacez le fichier mail.db par une copie.").classes("text-caption text-grey")
-    if SERVER_MODE:
-        ui.label(f"Jeton d'accès mobile : {config.ensure('APP_TOKEN')}").classes("text-caption")
-
-    from mailia import backup
-    ui.label("Sauvegarde de vos données").classes("text-subtitle2 q-mt-lg")
-    ui.label("Réglages, boîtes mail, signatures, modèles, contacts favoris, groupes, tâches, règles de tri et modules : un fichier à garder en lieu sûr, "
-             "ou pour installer Velora sur un autre ordinateur sans tout ressaisir. Vos mots de passe et vos clés d'API n'y sont jamais (à saisir de nouveau). "
-             "Vos mails restent sur vos serveurs. Les réglages du fichier remplacent les vôtres ; boîtes, modèles, modules… ne sont ajoutés que s'ils n'existent pas déjà (un module n'est remplacé que par une version plus récente).").classes("text-caption text-grey")
-
-    async def do_export() -> None:
-        raw = backup.dumps(await run.io_bound(backup.export_data))
-        name = f"velora-sauvegarde-{datetime.now():%Y-%m-%d}.json"
+        with ui.row().classes("items-center gap-3"):
+            ui.button("Mesurer les performances", icon="speed", on_click=measure).props("outline no-caps dense").mark("perf-measure").tooltip(
+                "Chronomètre quelques opérations de cet ordinateur et affiche où le temps est perdu (démarrage, base de données, disque, antivirus…)")
+        ui.label("Les copies sont dans le dossier « backups » des données. Pour restaurer : fermez l'appli et remplacez le fichier mail.db par une copie.").classes("text-caption text-grey")
         if SERVER_MODE:
-            ui.download.content(raw, name)
-            return
-        from mailia.ui_files import FilesMixin
-        try:
-            path = await run.io_bound(FilesMixin.write_download, name, raw)  # hors de la boucle : macOS peut attendre une autorisation
-        except OSError as err:
-            return ui.notify(f"Enregistrement impossible dans Téléchargements ({err.strerror or type(err).__name__}). Sous macOS, autorisez Velora dans Réglages Système › "
-                             "Confidentialité et sécurité › Fichiers et dossiers › Téléchargements.", type="negative", multi_line=True, timeout=0, close_button="OK")
-        ui.notify(f"Sauvegarde enregistrée dans Téléchargements : {path.name}", type="positive")
-        reveal(path)
+            ui.label(f"Jeton d'accès mobile : {config.ensure('APP_TOKEN')}").classes("text-caption")
 
-    async def do_import(e) -> None:
-        try:
-            data = json.loads((await e.file.read()).decode("utf-8"))
-            summary = backup.summary(data)
-            if data.get("app") not in ("Velora", "Mail IA"):
-                raise ValueError("Ce fichier n'est pas une sauvegarde de Velora.")
-        except Exception as err:
+        from mailia import backup
+    with card("Sauvegarde de vos données", "save", padded=True):
+        ui.label("Sauvegarde de vos données").classes("text-subtitle2 q-mt-lg")
+        ui.label("Réglages, boîtes mail, signatures, modèles, contacts favoris, groupes, tâches, règles de tri et modules : un fichier à garder en lieu sûr, "
+                 "ou pour installer Velora sur un autre ordinateur sans tout ressaisir. Vos mots de passe et vos clés d'API n'y sont jamais (à saisir de nouveau). "
+                 "Vos mails restent sur vos serveurs. Les réglages du fichier remplacent les vôtres ; boîtes, modèles, modules… ne sont ajoutés que s'ils n'existent pas déjà (un module n'est remplacé que par une version plus récente).").classes("text-caption text-grey")
+
+        async def do_export() -> None:
+            raw = backup.dumps(await run.io_bound(backup.export_data))
+            name = f"velora-sauvegarde-{datetime.now():%Y-%m-%d}.json"
+            if SERVER_MODE:
+                ui.download.content(raw, name)
+                return
+            from mailia.ui_files import FilesMixin
+            try:
+                path = await run.io_bound(FilesMixin.write_download, name, raw)  # hors de la boucle : macOS peut attendre une autorisation
+            except OSError as err:
+                return ui.notify(f"Enregistrement impossible dans Téléchargements ({err.strerror or type(err).__name__}). Sous macOS, autorisez Velora dans Réglages Système › "
+                                 "Confidentialité et sécurité › Fichiers et dossiers › Téléchargements.", type="negative", multi_line=True, timeout=0, close_button="OK")
+            ui.notify(f"Sauvegarde enregistrée dans Téléchargements : {path.name}", type="positive")
+            reveal(path)
+
+        async def do_import(e) -> None:
+            try:
+                data = json.loads((await e.file.read()).decode("utf-8"))
+                summary = backup.summary(data)
+                if data.get("app") not in ("Velora", "Mail IA"):
+                    raise ValueError("Ce fichier n'est pas une sauvegarde de Velora.")
+            except Exception as err:
+                e.sender.reset()
+                return ui.notify(f"Fichier illisible : {err}", type="negative")
             e.sender.reset()
-            return ui.notify(f"Fichier illisible : {err}", type="negative")
-        e.sender.reset()
-        with host, ui.dialog() as cd, ui.card().style("width:520px;max-width:96vw"):
-            ui.label("Restaurer cette sauvegarde ?").classes("text-h6")
-            ui.label(summary).classes("text-body2")
-            changes = backup.module_changes(data.get("modules"))
-            with_modules = {"on": False}
-            if changes["added"] or changes["updated"]:
-                ui.label("⚠ Ce fichier contient du code (modules) qui s'exécuterait avec vos droits. Par défaut il n'est PAS importé.").classes("text-caption text-negative")
-                if changes["added"]:
-                    ui.label("Modules ajoutés : " + ", ".join(changes["added"]) + " (désactivés après l'import).").classes("text-caption")
-                for mid, old, new, active in changes["updated"]:
-                    ui.label(f"Module remplacé : {mid} {old} → {new}" + (" (il est actif ici : il sera désactivé après le remplacement)" if active else "") + ".").classes("text-caption text-negative")
-                ui.checkbox("Importer aussi ces modules (seulement si ce fichier vient de vous)", value=False, on_change=lambda ev: with_modules.update(on=bool(ev.value)))
-            ui.label("Elle est fusionnée avec vos données actuelles : rien n'est supprimé ; les réglages du fichier remplacent les vôtres, le reste (boîtes, modèles, modules…) n'est ajouté que s'il n'existe pas déjà.").classes("text-caption text-grey")
-            with ui.row().classes("justify-end w-full gap-2"):
-                ui.button("Annuler", on_click=lambda: cd.submit(False)).props("flat no-caps")
-                ui.button("Restaurer", on_click=lambda: cd.submit(True)).props("unelevated no-caps color=primary")
-        if await cd:
-            res = await run.io_bound(backup.import_data, data, with_modules["on"])
+            with host, ui.dialog() as cd, ui.card().style("width:520px;max-width:96vw"):
+                ui.label("Restaurer cette sauvegarde ?").classes("text-h6")
+                ui.label(summary).classes("text-body2")
+                changes = backup.module_changes(data.get("modules"))
+                with_modules = {"on": False}
+                if changes["added"] or changes["updated"]:
+                    ui.label("⚠ Ce fichier contient du code (modules) qui s'exécuterait avec vos droits. Par défaut il n'est PAS importé.").classes("text-caption text-negative")
+                    if changes["added"]:
+                        ui.label("Modules ajoutés : " + ", ".join(changes["added"]) + " (désactivés après l'import).").classes("text-caption")
+                    for mid, old, new, active in changes["updated"]:
+                        ui.label(f"Module remplacé : {mid} {old} → {new}" + (" (il est actif ici : il sera désactivé après le remplacement)" if active else "") + ".").classes("text-caption text-negative")
+                    ui.checkbox("Importer aussi ces modules (seulement si ce fichier vient de vous)", value=False, on_change=lambda ev: with_modules.update(on=bool(ev.value)))
+                ui.label("Elle est fusionnée avec vos données actuelles : rien n'est supprimé ; les réglages du fichier remplacent les vôtres, le reste (boîtes, modèles, modules…) n'est ajouté que s'il n'existe pas déjà.").classes("text-caption text-grey")
+                with ui.row().classes("justify-end w-full gap-2"):
+                    ui.button("Annuler", on_click=lambda: cd.submit(False)).props("flat no-caps")
+                    ui.button("Restaurer", on_click=lambda: cd.submit(True)).props("unelevated no-caps color=primary")
+            if await cd:
+                res = await run.io_bound(backup.import_data, data, with_modules["on"])
+                sync.reload()
+                ui.notify(("Restauré : " + ", ".join(f"{v} {k}" for k, v in res.items() if v) if any(res.values()) else "Rien de nouveau à restaurer.")
+                          + (". Les modules restent désactivés : vérifiez-les puis activez-les dans Paramètres › Modules." if res.get("modules") or res.get("modules mis à jour") else "")
+                          + (" Relancez Velora pour que les boîtes ajoutées soient prises en compte." if res.get("boîtes") else ""),
+                          type="positive", multi_line=True)
+
+        up = ui.upload(on_upload=do_import, auto_upload=True).props("hide-upload-btn accept=.json").style(
+            "position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden")
+        with ui.row().classes("gap-2"):
+            ui.button("Exporter mes données", icon="file_download", on_click=do_export).props("outline no-caps dense").mark("backup-export")
+            ui.button("Importer une sauvegarde…", icon="file_upload").props("outline no-caps dense").mark("backup-import").on(
+                "click", js_handler=f"() => getElement({up.id}).$refs.qRef.pickFiles()")
+
+    with card("Mots de passe des boîtes", "lock", padded=True):
+        ui.label("Mots de passe des boîtes").classes("text-subtitle2 q-mt-lg")
+        ui.label("Par défaut, ils sont dans un fichier de configuration réservé à votre session. Vous pouvez les confier au Trousseau de votre système "
+                 "(macOS : Trousseau d'accès ; Windows : Gestionnaire d'identifiants). Après une mise à jour de l'appli, macOS peut demander "
+                 "de réautoriser l'accès : choisissez « Toujours autoriser ».").classes("text-caption text-grey")
+
+        async def keychain_toggle(e) -> None:
+            moved, errors = await run.io_bound(config.use_keychain, bool(e.value))
+            if errors:
+                ui.notify("Trousseau : " + " ; ".join(errors), type="negative", multi_line=True)
+            else:
+                ui.notify(f"{moved} mot(s) de passe déplacé(s) vers " + ("le Trousseau." if e.value else "le fichier de configuration."), type="positive")
             sync.reload()
-            ui.notify(("Restauré : " + ", ".join(f"{v} {k}" for k, v in res.items() if v) if any(res.values()) else "Rien de nouveau à restaurer.")
-                      + (". Les modules restent désactivés : vérifiez-les puis activez-les dans Paramètres › Modules." if res.get("modules") or res.get("modules mis à jour") else "")
-                      + (" Relancez Velora pour que les boîtes ajoutées soient prises en compte." if res.get("boîtes") else ""),
-                      type="positive", multi_line=True)
 
-    up = ui.upload(on_upload=do_import, auto_upload=True).props("hide-upload-btn accept=.json").style(
-        "position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden")
-    with ui.row().classes("gap-2"):
-        ui.button("Exporter mes données", icon="file_download", on_click=do_export).props("outline no-caps dense").mark("backup-export")
-        ui.button("Importer une sauvegarde…", icon="file_upload").props("outline no-caps dense").mark("backup-import").on(
-            "click", js_handler=f"() => getElement({up.id}).$refs.qRef.pickFiles()")
-
-    ui.label("Mots de passe des boîtes").classes("text-subtitle2 q-mt-lg")
-    ui.label("Par défaut, ils sont dans un fichier de configuration réservé à votre session. Vous pouvez les confier au Trousseau de votre système "
-             "(macOS : Trousseau d'accès ; Windows : Gestionnaire d'identifiants). Après une mise à jour de l'appli, macOS peut demander "
-             "de réautoriser l'accès : choisissez « Toujours autoriser ».").classes("text-caption text-grey")
-
-    async def keychain_toggle(e) -> None:
-        moved, errors = await run.io_bound(config.use_keychain, bool(e.value))
-        if errors:
-            ui.notify("Trousseau : " + " ; ".join(errors), type="negative", multi_line=True)
-        else:
-            ui.notify(f"{moved} mot(s) de passe déplacé(s) vers " + ("le Trousseau." if e.value else "le fichier de configuration."), type="positive")
-        sync.reload()
-
-    ui.switch("Stocker mes mots de passe et ma clé API dans le Trousseau", value=config.keychain_enabled(), on_change=keychain_toggle)
+        ui.switch("Stocker mes mots de passe et ma clé API dans le Trousseau", value=config.keychain_enabled(), on_change=keychain_toggle)
 
 
 def open_settings(host, on_folders, on_open=None) -> None:

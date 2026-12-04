@@ -2540,5 +2540,20 @@
 "Le dépôt n'est pas signé (modules.manifest.json / .sig absents) : mise à jour refusée. Lancez sign_modules.py avant de publier.": "The repository is not signed (modules.manifest.json / .sig missing): update refused. Run sign_modules.py before publishing.",
 "Scanner un document : numériser avec un scanner du réseau ou avec votre téléphone, et joindre le résultat en PDF": "Scan a document: scan with a network scanner or with your phone, and attach the result as a PDF",
 "Velora embarque des bibliothèques. Une fois par semaine, elle demande à OSV.dev (base publique des avis de sécurité) si les versions qu'elle contient ont une faille connue. Ce qui part sur Internet : seulement des noms de bibliothèques et leurs numéros de version, jamais un mail, un nom ou un réglage. Une faille ne se corrige que par une nouvelle version de Velora : cet écran vous dit quand elle est nécessaire.": "Velora bundles libraries. Once a week, it asks OSV.dev (a public database of security advisories) whether the versions it contains have a known flaw. What goes over the Internet: only library names and version numbers, never an email, a name or a setting. A flaw can only be fixed by a new version of Velora: this screen tells you when one is needed.",
-"{0} avis de sécurité grave(s) sur des composants de Velora. Détails dans Paramètres › À propos : une nouvelle version est à prévoir.": "{0} serious security advisory(ies) on Velora components. Details in Settings › About: a new version should be expected."
+"{0} avis de sécurité grave(s) sur des composants de Velora. Détails dans Paramètres › À propos : une nouvelle version est à prévoir.": "{0} serious security advisory(ies) on Velora components. Details in Settings › About: a new version should be expected.",
+"Agenda utilisé": "Calendar used",
+"Au lancement et synchronisation": "At startup and sync",
+"Consignes données à l'IA": "Instructions for the AI",
+"Données et diagnostic": "Data and diagnostics",
+"Gérer…": "Manage…",
+"Lecture des mails": "Reading mail",
+"Liste de mails compacte": "Compact mail list",
+"Mes boîtes": "My mailboxes",
+"Mes règles": "My rules",
+"Mise à jour automatique": "Automatic update",
+"Météo, flux et mascotte": "Weather, feeds and mascot",
+"Récent en haut": "Newest first",
+"Signature de Noël en décembre": "Christmas signature in December",
+"Taille de lecture des mails": "Mail reading size",
+"Utilise automatiquement le modèle choisi ci-dessous pendant tout le mois de décembre.": "Automatically uses the template chosen below throughout December."
 }

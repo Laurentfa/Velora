@@ -153,7 +153,7 @@ async def test_settings_offer_the_conversation_summary_switch(user: User) -> Non
 
     await user.open("/aff2")
     await user.should_see(marker="thread-summary-switch")
-    sw = next(e for e in user.client.elements.values() if isinstance(e, ui.switch) and "Résumer automatiquement les conversations" in str(e.text))
+    sw = next(iter(user.find(marker="thread-summary-switch").elements))
     assert sw.value is True
     sw.set_value(False)
     assert db.kv_get("thread_summary") == "0" and not ui_zoom.thread_summary()
