@@ -24,7 +24,7 @@ async def test_every_section_is_rendered(user: User) -> None:
         await user.should_see(title)  # l'onglet existe
     for heading in ("Boîtes mail", "Affichage et signature", "Règles de tri automatiques", "Réponse automatique d'absence", "Agenda"):
         await user.should_see(heading)
-    for body in ("Ajouter une boîte mail", "Langue de l'interface", "Fournisseur d'IA", "Nouvelle règle", "Mots de passe des boîtes",
+    for body in ("Ajouter une boîte mail", "Langue de l'interface", "Fournisseur d'IA", "Nouvelle règle", "Stocker mes mots de passe et ma clé API dans le Trousseau",
                  "Exporter mes données", "Choisissez les dossiers affichés", "À propos de Velora", "Laurent Fauvel", APP_VERSION):
         await user.should_see(body)  # le contenu de chaque onglet est bien construit, pas seulement son titre
 

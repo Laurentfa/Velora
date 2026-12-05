@@ -810,6 +810,7 @@ async def test_settings_offers_the_send_switch_only_to_modules_that_declare_it(u
     await user.should_see("Importer un module")
     with pytest.raises(AssertionError):  # pas de déclaration : pas d'interrupteur
         user.find(marker="module-send-alpha")
+    user.find(marker="module-row-beta").click()  # le détail à droite est celui du module choisi dans la liste
     user.find(marker="module-send-beta").click()  # allumer demande une confirmation, rien n'est encore autorisé
     await user.should_see("Autoriser « Beta » à envoyer des mails ?")
     assert modules.send_allowed_ids() == set()

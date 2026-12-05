@@ -89,14 +89,8 @@ async def _quiet() -> bool:
         return False
 
 
-def panel() -> None:
-    """Bloc « Version » des paramètres."""
-    ui.label("Version").classes("text-subtitle1").style("font-weight:700")
-    ui.label(f"Velora {APP_VERSION}").classes("text-body2")
-    if not updater.available():
-        return ui.label("Les mises à jour automatiques ne sont pas configurées pour cette copie.").classes("text-caption text-grey")
-    status = ui.label("").classes("text-caption text-grey")
-
+def search_button(status, label: str = "Rechercher", marker: str = "update-search") -> "ui.button":
+    """Bouton « Rechercher » une mise à jour ; le résultat s'écrit dans `status` (un ui.label)."""
     async def search() -> None:
         status.set_text("Recherche en cours…")
         try:
@@ -107,10 +101,27 @@ def panel() -> None:
         if info:
             offer(info)
 
-    ui.button("Rechercher une mise à jour", icon="system_update", on_click=search).props("flat no-caps dense").mark("update-search")
+    return ui.button(label, icon="system_update", on_click=search).props("flat no-caps dense").mark(marker)
+
+
+def auto_switches() -> None:
+    """Bouton « Vérifier maintenant » et réglages de la mise à jour automatique."""
+    if updater.available():
+        with ui.row().classes("items-center gap-3"):
+            status = ui.label("").classes("text-caption text-grey")
+            search_button(status, "Vérifier maintenant", "update-check")
     ui.switch("Vérifier automatiquement (toutes les 6 heures)", value=db.kv_get("update_auto") != "0",
               on_change=lambda e: db.kv_set("update_auto", "1" if e.value else "0"))
     ui.switch("Installer automatiquement quand vous ne travaillez pas", value=db.kv_get("update_install") != "0",
               on_change=lambda e: db.kv_set("update_install", "1" if e.value else "0")).mark("update-install")
     ui.label("Au bout de 20 minutes sans utiliser Velora, sans message en cours de rédaction. Une copie de la base est faite avant, puis Velora redémarre seule.").classes(
         "text-caption text-grey")
+
+
+def panel() -> None:
+    """Bloc « Version » des paramètres."""
+    ui.label("Version").classes("text-subtitle1").style("font-weight:700")
+    ui.label(f"Velora {APP_VERSION}").classes("text-body2")
+    if not updater.available():
+        return ui.label("Les mises à jour automatiques ne sont pas configurées pour cette copie.").classes("text-caption text-grey")
+    auto_switches()

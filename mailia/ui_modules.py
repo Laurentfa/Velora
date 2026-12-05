@@ -2,7 +2,7 @@
 import tempfile
 from pathlib import Path
 
-from nicegui import app, run, ui
+from nicegui import app, background_tasks, run, ui
 
 from mailia import db, modules, tile_order
 
@@ -55,6 +55,8 @@ def modules_settings() -> None:
         return "Désactivé", "grey"
 
     filt = {"q": "", "mode": "all"}  # recherche et filtre de la liste (gardés quand la page est redessinée)
+    sel = {"id": ""}  # le module dont le détail est affiché à droite (gardé quand la page est redessinée)
+    DOT = {"positive": "var(--q-positive)", "negative": "var(--q-negative)", "primary": "var(--q-primary)", "grey": "#9aa0a6"}
 
     def draw() -> None:
         box.clear()
@@ -72,88 +74,120 @@ def modules_settings() -> None:
             if not on:
                 return
             found = modules.discover()
-            if found:
-                with ui.row().classes("items-center gap-3 w-full no-wrap q-mt-xs"):
-                    ui.input(placeholder="Rechercher un module", on_change=lambda e: (filt.update(q=e.value or ""), fill())).props("dense outlined clearable").classes("col").mark("modules-search")
-                    ui.toggle({"all": "Tous", "on": "Actifs", "off": "Inactifs"}, value=filt["mode"], on_change=lambda e: (filt.update(mode=e.value), fill())).props("dense no-caps unelevated").mark("modules-filter")
+            with ui.row().classes("items-center gap-2 w-full no-wrap q-mt-xs"):
+                ui.input(placeholder="Rechercher un module", value=filt["q"], on_change=lambda e: (filt.update(q=e.value or ""), fill())).props("dense outlined clearable").classes("col").mark("modules-search")
+                ui.toggle({"all": "Tous", "on": "Actifs", "off": "Inactifs"}, value=filt["mode"], on_change=lambda e: (filt.update(mode=e.value), fill())).props("dense no-caps unelevated").mark("modules-filter")
+                ui.button("Tout mettre à jour", icon="cloud_download", on_click=lambda: update_all()).props("outline no-caps dense").tooltip(
+                    "Met à jour tous les modules installés depuis le dépôt indiqué en bas de la page").mark("modules-update-all")
+                with ui.button("Importer un module", icon="upload").props("outline no-caps dense color=primary").mark("module-import"):
+                    with ui.menu():
+                        ui.menu_item("Depuis un dossier…", on_click=pick_folder)
+                        ui.menu_item("Depuis une archive .zip…").on("click", js_handler=f"() => getElement({up.id}).$refs.qRef.pickFiles()")
+            ui.label("Un module importé est copié dans le dossier de Velora ; activez-le ensuite avec son interrupteur.").classes("text-caption text-grey")
             if not found:
                 ui.label("Aucun module installé.").classes("text-body2 text-grey q-mt-sm")
-            lst = ui.column().classes("w-full gap-2")
+            with ui.row().classes("w-full items-start gap-3 q-mt-xs"):
+                left = ui.column().classes("gap-1").style("flex:1 1 300px;min-width:260px;max-width:440px")
+                pan = ui.column().classes("gap-1").style("flex:2 1 360px;min-width:300px")
 
-            def _card(info: dict, n: int, wanted: bool) -> None:
+            def row(info: dict, wanted: bool, chosen: bool) -> None:
                 text, color = state_of(info, wanted)
-                with ui.card().classes("w-full").props("flat bordered").style("background:color-mix(in srgb,var(--accent) 14%,var(--surface)) !important" if n % 2 else ""):
-                    with ui.row().classes("items-start no-wrap w-full gap-3"):
-                        ui.icon("extension", size="28px").style("color:var(--accent);margin-top:2px")
-                        with ui.column().classes("col gap-0"):
-                            with ui.row().classes("items-center gap-2"):
-                                ui.label(info["name"]).style("font-weight:600")
-                                if info["version"]:
-                                    ui.label(f"v{info['version']}").classes("text-caption text-grey")
-                                ui.label(text).classes(f"text-caption text-{color}" if color != "grey" else "text-caption text-grey").style("font-weight:600")
-                                if info["description"]:
-                                    btn = ui.button(icon="expand_more").props("flat round dense size=sm color=grey").tooltip("Afficher ou masquer la description").mark(f"module-info-{info['id']}")
-                            if info["description"]:
-                                desc = ui.label(info["description"]).classes("text-body2 text-grey").mark(f"module-desc-{info['id']}")
-                                desc.set_visibility(False)
+                with ui.row().classes("items-center no-wrap w-full gap-2 cursor-pointer").style(
+                        "padding:7px 10px;border-top:1px solid var(--line);" + ("background:color-mix(in srgb,var(--accent) 14%,var(--surface));" if chosen else "")).on(
+                        "click", lambda i=info["id"]: (sel.update(id=i), fill())).mark(f"module-row-{info['id']}"):
+                    ui.element("span").style(f"width:8px;height:8px;border-radius:50%;flex:none;background:{DOT.get(color, DOT['grey'])}").tooltip(text)
+                    ui.label(info["name"]).classes("col ellipsis").style("font-weight:600" if chosen else "")
+                    sw = ui.switch(value=wanted, on_change=lambda e, i=info["id"]: set_module(i, bool(e.value))).props("dense").mark(f"module-{info['id']}")
+                    sw.on("click.stop", lambda: None)  # un clic sur l'interrupteur ne change pas le module affiché
+                    if info.get("error"):
+                        sw.disable()
 
-                                def toggle_desc(d=desc, b=btn) -> None:
-                                    d.set_visibility(not d.visible)
-                                    b.props("icon=expand_less" if d.visible else "icon=expand_more")
-
-                                btn.on_click(toggle_desc)
-                        sw = ui.switch(value=wanted, on_change=lambda e, i=info["id"]: set_module(i, bool(e.value))).props("dense").mark(f"module-{info['id']}")
-                        if info.get("error"):
-                            sw.disable()
+            def detail(info: dict, wanted: bool) -> None:
+                text, color = state_of(info, wanted)
+                with ui.card().classes("w-full").props("flat bordered").style("border-color:var(--q-negative) !important" if color == "negative" else ""):
+                    with ui.row().classes("items-center gap-2 w-full no-wrap"):
+                        ui.icon("extension", size="26px").style("color:var(--accent)")
+                        ui.label(info["name"]).classes("text-h6 col").style("font-weight:700")
+                    with ui.row().classes("items-center gap-2"):
+                        ui.label(text).classes(f"text-caption text-{color}" if color != "grey" else "text-caption text-grey").style("font-weight:600")
+                        if info["version"]:
+                            ui.label(f"version {info['version']}").classes("text-caption text-grey")
                         src = db.kv_get(f"module:{info['id']}:src") or ""
                         if src and Path(src).is_dir():
-                            ui.button(icon="sync", on_click=lambda i=info["id"], p=src: update_from_source(i, p)).props("flat round dense color=primary").tooltip(
-                                f"Mettre à jour depuis {src}").mark(f"module-update-{info['id']}")
-                        ui.button(icon="delete_outline", on_click=lambda i=info: ask_remove(i)).props("flat round dense color=grey").tooltip("Supprimer ce module").mark(f"module-delete-{info['id']}")
+                            ui.label("· source : " + Path(src).name).classes("text-caption text-grey").tooltip(src)
+                    if info["description"]:
+                        ui.label(info["description"]).classes("text-body2 text-grey q-mt-xs").mark(f"module-desc-{info['id']}")
+                    if not info.get("error"):
+                        with ui.row().classes("items-center no-wrap w-full gap-2").style("border-top:1px solid var(--line);padding-top:6px"):
+                            with ui.column().classes("col gap-0"):
+                                ui.label("Actif").classes("text-body2")
+                                ui.label("Charge le module, tout de suite et au démarrage de Velora.").classes("text-caption text-grey")
+                            ui.switch(value=wanted, on_change=lambda e, i=info["id"]: set_module(i, bool(e.value))).props("dense").mark(f"module-active-{info['id']}")
                     if not info.get("error") and (info["id"] in tile_order.hidden() or any(d["module"] == info["id"] for d in modules.views.values())):  # un module sans tuile n'a rien à masquer
-                        ui.checkbox("Afficher la tuile dans la colonne de gauche", value=info["id"] not in tile_order.hidden(),
-                                    on_change=lambda e, i=info["id"]: toggle_tile(i, not bool(e.value))).props("dense").classes("text-caption text-grey").style("padding-left:40px").mark(f"module-tile-{info['id']}")
+                        with ui.row().classes("items-center no-wrap w-full gap-2").style("border-top:1px solid var(--line);padding-top:6px"):
+                            ui.label("Tuile dans la colonne de gauche").classes("text-body2 col")
+                            ui.switch(value=info["id"] not in tile_order.hidden(), on_change=lambda e, i=info["id"]: toggle_tile(i, not bool(e.value))).props("dense").mark(f"module-tile-{info['id']}")
                     if info.get("sends_mail") and info.get("send_control") == "module" and not info.get("error"):  # le module règle lui-même l'autorisation, dans sa page (visible aussi par ses postes clients)
                         ui.label("L'autorisation d'envoi automatique se règle dans la page de ce module (état actuel : " + ("autorisé" if info["id"] in modules.send_allowed_ids() else "non autorisé") + ").").classes(
-                            "text-caption text-grey").style("padding-left:40px")
+                            "text-caption text-grey").style("border-top:1px solid var(--line);padding-top:6px")
                     elif info.get("sends_mail") and not info.get("error"):  # le module déclare pouvoir mettre des mails en file d'envoi : autorisation distincte, éteinte par défaut
-                        with ui.row().classes("items-center gap-2 w-full no-wrap").style("padding-left:40px"):
+                        with ui.column().classes("w-full gap-0").style("border-top:1px solid var(--line);padding-top:6px"):
                             ui.switch("Autoriser l'envoi automatique de mails", value=info["id"] in modules.send_allowed_ids(),
                                       on_change=lambda e, i=info: ask_send(i, bool(e.value))).props("dense color=negative keep-color").style("color:#b3261e;font-weight:600").mark(f"module-send-{info['id']}")
                             ui.label("Éteint : le module prépare seulement des brouillons, que vous envoyez.").classes("text-caption text-grey")
-
+                    with ui.row().classes("items-center gap-2 q-mt-xs").style("border-top:1px solid var(--line);padding-top:8px"):
+                        src = db.kv_get(f"module:{info['id']}:src") or ""
+                        if src and Path(src).is_dir():
+                            ui.button("Mettre à jour ce module", icon="sync", on_click=lambda i=info["id"], p=src: update_from_source(i, p)).props("outline no-caps dense color=primary").tooltip(
+                                f"Mettre à jour depuis {src}").mark(f"module-update-{info['id']}")
+                        ui.button("Supprimer", icon="delete_outline", on_click=lambda i=info: ask_remove(i)).props("outline no-caps dense color=negative").tooltip("Supprimer ce module").mark(f"module-delete-{info['id']}")
 
             def fill() -> None:
-                """La liste des modules, selon la recherche et le filtre (sans redessiner le champ de recherche)."""
-                lst.clear()
+                """La liste des modules (selon la recherche et le filtre) et le détail du module choisi, sans redessiner le champ de recherche."""
+                left.clear()
+                pan.clear()
                 q = filt["q"].strip().lower()
-                with lst:
-                    shown = 0
-                    for n, info in enumerate(found):
-                        wanted = info["id"] in modules.enabled_ids() and not info.get("error")
-                        if (filt["mode"] == "on" and not wanted) or (filt["mode"] == "off" and wanted):
-                            continue
-                        if q and q not in f"{info['name']} {info['id']} {info['description']}".lower():
-                            continue
-                        shown += 1
-                        n = shown - 1  # une teinte sur deux parmi les modules affichés
-                        _card(info, n, wanted)
+                enabled = modules.enabled_ids()
+                shown = []
+                for info in found:
+                    wanted = info["id"] in enabled and not info.get("error")
+                    if (filt["mode"] == "on" and not wanted) or (filt["mode"] == "off" and wanted):
+                        continue
+                    if q and q not in f"{info['name']} {info['id']} {info['description']}".lower():
+                        continue
+                    shown.append((info, wanted))
+                if shown and sel["id"] not in {i["id"] for i, _w in shown}:
+                    sel["id"] = shown[0][0]["id"]  # le module affiché suit la liste : le premier si le choix n'y est plus
+                with left:
                     if found and not shown:
                         ui.label("Aucun module ne correspond.").classes("text-body2 text-grey q-mt-sm")
+                    elif shown:
+                        with ui.column().classes("w-full gap-0").style("border:1px solid var(--line);border-radius:8px;overflow:hidden"):
+                            for n, (info, wanted) in enumerate(shown):
+                                row(info, wanted, info["id"] == sel["id"])
+                    n_on = sum(1 for i in found if i["id"] in enabled and not i.get("error"))
+                    n_err = sum(1 for i in found if i.get("error") or (modules.status.get(i["id"]) not in (None, "ok")))
+                    ui.label(f"{len(found)} module{'s' if len(found) > 1 else ''} · {n_on} actif{'s' if n_on > 1 else ''}" + (f" · {n_err} en erreur" if n_err else "")).classes("text-caption text-grey")
+                    ui.label("Point vert : chargé · rouge : erreur · gris : éteint").classes("text-caption text-grey")
+                with pan:
+                    cur = next(((i, w) for i, w in shown if i["id"] == sel["id"]), None)
+                    if cur:
+                        detail(*cur)
             fill()
-            with ui.row().classes("items-center gap-2 q-mt-sm w-full no-wrap"):
+            with ui.row().classes("items-center gap-2 q-mt-md w-full no-wrap"):
+                ui.icon("cloud_download", size="22px").style("color:var(--muted)")
                 repo = ui.input("Dépôt GitHub des modules", value=db.kv_get("modules_repo") or "", placeholder="moncompte/mes-modules").props("dense outlined stack-label").classes("col").mark("modules-repo")
                 repo.on("blur", lambda: db.kv_set("modules_repo", (repo.value or "").strip()))
                 ui.button("Mettre à jour depuis le dépôt", icon="cloud_download", on_click=lambda: update_from_repo((repo.value or "").strip())).props("outline no-caps").mark("modules-repo-update")
             ui.label("À renseigner : le dépôt GitHub qui contient vos modules, sous la forme « compte/dépôt » (même privé), par exemple moncompte/mes-modules. Velora met à jour "
                      "les modules déjà installés dont la version du dépôt est plus récente. Il faut l'outil « gh » (cli.github.com), connecté une fois avec « gh auth login » "
                      "dans le Terminal.").classes("text-caption text-grey")
-            with ui.row().classes("items-center gap-3 q-mt-sm"):
-                with ui.button("Importer un module", icon="upload").props("outline no-caps color=primary").mark("module-import"):
-                    with ui.menu():
-                        ui.menu_item("Depuis un dossier…", on_click=pick_folder)
-                        ui.menu_item("Depuis une archive .zip…").on("click", js_handler=f"() => getElement({up.id}).$refs.qRef.pickFiles()")
-                ui.label("Un module importé est copié dans le dossier de Velora ; activez-le ensuite avec son interrupteur.").classes("text-caption text-grey col")
+
+    def update_all() -> None:
+        repo = (db.kv_get("modules_repo") or "").strip()
+        if not repo:
+            return ui.notify("Renseignez d'abord le dépôt des modules, en bas de la page.", type="warning")
+        background_tasks.create(update_from_repo(repo))
 
     async def import_from(path: Path) -> None:
         try:

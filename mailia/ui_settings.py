@@ -19,9 +19,11 @@ from mailia.ui_modules import modules_settings
 from mailia.ui_pet import pet_settings
 from mailia.ui_sigmodels import signature_models_dialog
 from mailia.ui_weather import weather_settings
-from mailia.ui_update import panel as update_panel
+from mailia.ui_update import auto_switches as update_auto_switches, search_button as update_search_button
+from mailia import updater
+from mailia.version import APP_VERSION
 from mailia import ui_aishare, ui_zoom
-from mailia.ui_cards import ROW_STYLE, card, page_title, row
+from mailia.ui_cards import ROW_STYLE, card, page_title, row, section
 
 
 def state(ok: bool) -> str:
@@ -927,15 +929,68 @@ def _tab_stats(dlg=None, on_open=None) -> None:
     body()
 
 
-def _tab_use(host) -> None:
-    """Onglet « Utilisation et données »."""
-    page_title("Utilisation et données")
-    settings_ui.usage_panel()
-    settings_ui.send_stats_panel()
-    with card("Données et diagnostic", "insights", padded=True):
-        ui.label(f"Données : {config.DATA_DIR}").classes("text-caption text-grey")
-        update_panel()
+def _ratio_color(ratio: float) -> str:
+    return "negative" if ratio >= 1 else ("warning" if ratio >= 0.8 else "primary")
 
+
+def _backup_info() -> tuple[str, str, float, str]:
+    """La dernière copie de la base : (quand, détail, âge en jours ou -1, alerte). L'alerte (texte) n'existe que si la dernière copie a plus de 3 jours."""
+    files = sorted(db.backups_dir().glob("mail-*.db"))
+    if not files:
+        return "Aucune", "pas encore de copie", -1, ""
+    last = datetime.fromtimestamp(files[-1].stat().st_mtime)
+    days = (datetime.now().date() - last.date()).days
+    when = "Aujourd'hui" if days <= 0 else ("Hier" if days == 1 else f"Il y a {days} jours")
+    auto = db.kv_get("db_backup") != "0"
+    detail = f"{len(files)} copie{'s' if len(files) > 1 else ''} gardée{'s' if len(files) > 1 else ''} · {last:%H:%M}" + ("" if auto else " · copie automatique éteinte")
+    return when, detail, days, (f"La dernière copie de la base date d'il y a {days} jours." if days > 3 else "")
+
+
+def _ia_alert(u: dict) -> str:
+    """Ce qui demande l'attention dans la consommation de l'IA (80 % d'un plafond), sinon une chaîne vide."""
+    msgs = []
+    if u["budget"] and u["month"] >= 0.8 * u["budget"]:
+        msgs.append("budget du mois presque atteint")
+    cap = aipolicy.daily_credit_cap()
+    if cap and aipolicy.day_credits() >= 0.8 * cap:
+        msgs.append("plafond du jour presque atteint")
+    if u["allowance"] and u["credits"] >= 0.8 * u["allowance"]:
+        msgs.append("crédits du mois presque épuisés")
+    return ", ".join(msgs).capitalize()
+
+
+def _use_kpis(u: dict) -> None:
+    """Les quatre chiffres clés, toujours visibles en haut de l'onglet."""
+    today, cap = aipolicy.day_credits(), aipolicy.daily_credit_cap()
+
+    def tile(label: str, value: str, sub: str = "", ratio: float | None = None, extra=None) -> None:
+        with ui.column().classes("no-wrap").style("flex:1 1 150px;min-width:140px;gap:2px;padding:10px 12px;border-radius:12px;"
+                                                  "background:color-mix(in srgb,var(--accent) 7%,var(--surface))"):
+            ui.label(label).classes("text-caption text-grey")
+            ui.label(value).style("font-size:20px;font-weight:700")
+            if ratio is not None:
+                ui.linear_progress(value=min(1, ratio), show_value=False, color=_ratio_color(ratio)).props("rounded size=6px")
+            sub_label = ui.label(sub).classes("text-caption text-grey")
+            if extra:
+                extra(sub_label)  # un contrôle sous le chiffre, dans la même tuile
+
+    with ui.row().classes("w-full q-mt-sm").style("gap:10px"):
+        tile("IA ce mois-ci", f"{u['month']:.2f} €", f"sur {u['budget']:.2f} € de budget" if u["budget"] else "aucun budget fixé", u["month"] / u["budget"] if u["budget"] else None)
+        tile("Crédits 1min.AI aujourd'hui", f"{today:,}".replace(",", " "), f"sur {cap:,} par jour".replace(",", " ") if cap else "aucun plafond par jour", today / cap if cap else None)
+        when, detail, _days, alert = _backup_info()
+        tile("Dernière copie de la base", when, detail)
+        tile("Version de Velora", APP_VERSION, "" if updater.available() else "mises à jour non configurées", extra=update_search_button if updater.available() else None)
+
+
+def _tab_use(host) -> None:
+    """Onglet « Utilisation et données » : quatre chiffres clés, puis des sections repliables."""
+    page_title("Utilisation et données")
+    u = aipolicy.usage_summary()
+    _use_kpis(u)
+    with section("Consommation de l'IA et plafonds", "auto_awesome", "budget, crédits, détail par fonction", _ia_alert(u)):
+        settings_ui.usage_panel()
+    with section("Données et sauvegarde", "storage", "copie automatique, export, import", _backup_info()[3]):
+        ui.label(f"Données : {config.DATA_DIR}").classes("text-caption text-grey")
         async def backup_now() -> None:
             try:
                 path = await run.io_bound(db.backup_now)
@@ -948,48 +1003,12 @@ def _tab_use(host) -> None:
             ui.switch("Copie automatique quotidienne de la base (5 dernières gardées)", value=db.kv_get("db_backup") != "0",
                       on_change=lambda e: db.kv_set("db_backup", "1" if e.value else "0"))
             ui.button("Sauvegarder maintenant", icon="save_alt", on_click=backup_now).props("outline no-caps dense")
-        def copy_diag() -> None:
-            ui.clipboard.write(logs.diagnostic())
-            ui.notify("Diagnostic copié (adresses et clés masquées) : collez-le dans votre message d'assistance.", type="positive", multi_line=True)
-
-        with ui.row().classes("items-center gap-3"):
-            ui.button("Copier le diagnostic", icon="bug_report", on_click=copy_diag).props("outline no-caps dense").tooltip(
-                "Version, système, réglages généraux et dernières lignes du journal, sans aucun contenu de mail")
-            ui.button("Ouvrir le dossier du journal", icon="folder_open", on_click=lambda: reveal(logs.log_dir() / "mailia.log")).props("outline no-caps dense")
-            ui.button("Ouvrir le dossier des données", icon="folder_special", on_click=lambda: open_folder(config.DATA_DIR)).props("outline no-caps dense").mark(
-                "open-data").tooltip(str(config.DATA_DIR))
-
-        async def measure() -> None:
-            ui.notify("Mesure en cours (quelques secondes)…")
-            bench = await run.io_bound(perf.benchmark)
-            try:
-                browser = await ui.run_javascript("navigator.userAgent", timeout=5)
-            except Exception:
-                browser = ""
-            text = logs.scrub(perf.report(bench, browser))
-            try:
-                (logs.log_dir() / "performance.txt").write_text(text, encoding="utf-8")
-            except OSError:
-                pass
-            with host, ui.dialog() as pd, ui.card().style("width:min(820px,96vw)"):
-                ui.label("Performances").classes("text-h6")
-                ui.label("Rapport sans aucun contenu de mail. Il est aussi enregistré dans le dossier du journal (performance.txt).").classes("text-caption text-grey")
-                ui.html("<pre style='margin:0;font-size:12px;white-space:pre-wrap;max-height:56vh;overflow:auto'>" + html.escape(text) + "</pre>")
-                with ui.row().classes("justify-end w-full gap-2"):
-                    ui.button("Copier", icon="content_copy", on_click=lambda: (ui.clipboard.write(text), ui.notify("Rapport copié.", type="positive"))).props("outline no-caps")
-                    ui.button("Fermer", on_click=pd.close).props("flat no-caps")
-            pd.open()
-
-        with ui.row().classes("items-center gap-3"):
-            ui.button("Mesurer les performances", icon="speed", on_click=measure).props("outline no-caps dense").mark("perf-measure").tooltip(
-                "Chronomètre quelques opérations de cet ordinateur et affiche où le temps est perdu (démarrage, base de données, disque, antivirus…)")
         ui.label("Les copies sont dans le dossier « backups » des données. Pour restaurer : fermez l'appli et remplacez le fichier mail.db par une copie.").classes("text-caption text-grey")
         if SERVER_MODE:
             ui.label(f"Jeton d'accès mobile : {config.ensure('APP_TOKEN')}").classes("text-caption")
 
         from mailia import backup
-    with card("Sauvegarde de vos données", "save", padded=True):
-        ui.label("Sauvegarde de vos données").classes("text-subtitle2 q-mt-lg")
+        ui.label("Sauvegarde de vos données").classes("text-subtitle2 q-mt-md")
         ui.label("Réglages, boîtes mail, signatures, modèles, contacts favoris, groupes, tâches, règles de tri et modules : un fichier à garder en lieu sûr, "
                  "ou pour installer Velora sur un autre ordinateur sans tout ressaisir. Vos mots de passe et vos clés d'API n'y sont jamais (à saisir de nouveau). "
                  "Vos mails restent sur vos serveurs. Les réglages du fichier remplacent les vôtres ; boîtes, modèles, modules… ne sont ajoutés que s'ils n'existent pas déjà (un module n'est remplacé que par une version plus récente).").classes("text-caption text-grey")
@@ -1050,8 +1069,46 @@ def _tab_use(host) -> None:
             ui.button("Importer une sauvegarde…", icon="file_upload").props("outline no-caps dense").mark("backup-import").on(
                 "click", js_handler=f"() => getElement({up.id}).$refs.qRef.pickFiles()")
 
-    with card("Mots de passe des boîtes", "lock", padded=True):
-        ui.label("Mots de passe des boîtes").classes("text-subtitle2 q-mt-lg")
+    with section("Diagnostic et performances", "bug_report", "journal, rapport, mesure"):
+        def copy_diag() -> None:
+            ui.clipboard.write(logs.diagnostic())
+            ui.notify("Diagnostic copié (adresses et clés masquées) : collez-le dans votre message d'assistance.", type="positive", multi_line=True)
+
+        with ui.row().classes("items-center gap-3"):
+            ui.button("Copier le diagnostic", icon="bug_report", on_click=copy_diag).props("outline no-caps dense").tooltip(
+                "Version, système, réglages généraux et dernières lignes du journal, sans aucun contenu de mail")
+            ui.button("Ouvrir le dossier du journal", icon="folder_open", on_click=lambda: reveal(logs.log_dir() / "mailia.log")).props("outline no-caps dense")
+            ui.button("Ouvrir le dossier des données", icon="folder_special", on_click=lambda: open_folder(config.DATA_DIR)).props("outline no-caps dense").mark(
+                "open-data").tooltip(str(config.DATA_DIR))
+
+        async def measure() -> None:
+            ui.notify("Mesure en cours (quelques secondes)…")
+            bench = await run.io_bound(perf.benchmark)
+            try:
+                browser = await ui.run_javascript("navigator.userAgent", timeout=5)
+            except Exception:
+                browser = ""
+            text = logs.scrub(perf.report(bench, browser))
+            try:
+                (logs.log_dir() / "performance.txt").write_text(text, encoding="utf-8")
+            except OSError:
+                pass
+            with host, ui.dialog() as pd, ui.card().style("width:min(820px,96vw)"):
+                ui.label("Performances").classes("text-h6")
+                ui.label("Rapport sans aucun contenu de mail. Il est aussi enregistré dans le dossier du journal (performance.txt).").classes("text-caption text-grey")
+                ui.html("<pre style='margin:0;font-size:12px;white-space:pre-wrap;max-height:56vh;overflow:auto'>" + html.escape(text) + "</pre>")
+                with ui.row().classes("justify-end w-full gap-2"):
+                    ui.button("Copier", icon="content_copy", on_click=lambda: (ui.clipboard.write(text), ui.notify("Rapport copié.", type="positive"))).props("outline no-caps")
+                    ui.button("Fermer", on_click=pd.close).props("flat no-caps")
+            pd.open()
+
+        with ui.row().classes("items-center gap-3"):
+            ui.button("Mesurer les performances", icon="speed", on_click=measure).props("outline no-caps dense").mark("perf-measure").tooltip(
+                "Chronomètre quelques opérations de cet ordinateur et affiche où le temps est perdu (démarrage, base de données, disque, antivirus…)")
+    with section("Mises à jour de Velora", "system_update", "recherche et installation automatiques"):
+        update_auto_switches()
+
+    with section("Mots de passe des boîtes", "lock", "Trousseau : " + ("activé" if config.keychain_enabled() else "désactivé")):
         ui.label("Par défaut, ils sont dans un fichier de configuration réservé à votre session. Vous pouvez les confier au Trousseau de votre système "
                  "(macOS : Trousseau d'accès ; Windows : Gestionnaire d'identifiants). Après une mise à jour de l'appli, macOS peut demander "
                  "de réautoriser l'accès : choisissez « Toujours autoriser ».").classes("text-caption text-grey")

@@ -133,7 +133,12 @@ def privacy_panel(extra=None) -> None:
 def usage_panel() -> None:
     """Suivi de la consommation IA : mois en cours, budget, fonctions, 30 derniers jours, mois précédents."""
     u = aipolicy.usage_summary()
-    ui.label("Consommation de l'IA").classes("text-subtitle2")
+    cols = ui.row().classes("w-full items-start").style("gap:28px")  # à gauche ce qui est consommé, à droite les plafonds
+    with cols:
+        left = ui.column().classes("no-wrap").style("flex:1 1 380px;min-width:300px;gap:4px")
+        right = ui.column().classes("no-wrap").style("flex:1 1 340px;min-width:300px;gap:6px")
+    left.__enter__()
+    ui.label("Anthropic · ce mois-ci").classes("text-subtitle2")
     pct = (u["month"] / u["budget"]) if u["budget"] else 0
     ui.label(f"{u['month']:.2f} € ce mois-ci" + (f" sur {u['budget']:.2f} € de budget" if u["budget"] else "")).style("font-size:22px;font-weight:700")
     if u["budget"]:
@@ -167,13 +172,16 @@ def usage_panel() -> None:
     ui.label("Comptés appel par appel : l'API native de 1min.AI donne les crédits de chaque appel (mesurés). Les appels du point d'entrée OpenAI ne les donnent pas : ils sont "
              "estimés avec le taux mesuré sur vos appels natifs" + (f" ({est:,} crédits estimés ce mois-ci)".replace(",", " ") if est else "") + ". "
              "Le solde réel est sur votre tableau de bord 1min.AI.").classes("text-caption text-grey")
-    with ui.row().classes("items-center gap-3 q-mt-sm"):
-        bud = ui.number("Budget mensuel (€, 0 = aucun)", value=u["budget"], min=0, step=1, precision=2).props("outlined dense").style("width:230px")
-        allowance = ui.number("Crédits 1min.AI par mois (0 = aucun plafond)", value=allow, min=0, step=100000, precision=0).props("outlined dense").style("width:330px")
-        daily = ui.number("Plafond par jour (crédits, 0 = aucun)", value=cap, min=0, step=10000, precision=0).props("outlined dense").style("width:280px").mark("daily-cap")
+    left.__exit__(None, None, None)
+    right.__enter__()
+    ui.label("Plafonds").classes("text-subtitle2")
+    if True:
+        bud = ui.number("Budget mensuel (€, 0 = aucun)", value=u["budget"], min=0, step=1, precision=2).props("outlined dense").style("width:100%")
+        allowance = ui.number("Crédits 1min.AI par mois (0 = aucun plafond)", value=allow, min=0, step=100000, precision=0).props("outlined dense").style("width:100%")
+        daily = ui.number("Plafond par jour (crédits, 0 = aucun)", value=cap, min=0, step=10000, precision=0).props("outlined dense").style("width:100%").mark("daily-cap")
         hard = ui.switch("Bloquer l'IA au plafond", value=u["hard"])
         alert = ui.number("Me prévenir au-dessus de (crédits par jour, tous vos ordinateurs, 0 = jamais)", value=aipolicy.credits_alert_threshold(), min=0, step=10000,
-                          precision=0).props("outlined dense").style("width:520px").mark("credits-alert")
+                          precision=0).props("outlined dense").style("width:100%").mark("credits-alert")
 
     def save_budget() -> None:
         db.kv_set("ai_budget_eur", str(bud.value or 0))
@@ -184,6 +192,7 @@ def usage_panel() -> None:
         ui.notify("Enregistré. Une alerte vous prévient à 80 % du plafond et au-dessus du seuil de consommation. Le plafond par jour suspend toujours l'IA une fois atteint ; le seuil, lui, ne bloque rien.", type="positive")
 
     ui.button("Enregistrer les plafonds", icon="save", on_click=save_budget).props("outline no-caps dense")
+    right.__exit__(None, None, None)
     if u["credits_by_feature"]:
         ui.label("Crédits par fonction, ce mois-ci").classes("text-caption q-mt-md")
         for name, calls, credits in u["credits_by_feature"]:
