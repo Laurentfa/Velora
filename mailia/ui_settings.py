@@ -340,6 +340,15 @@ def _tab_aff(f) -> None:
                       value=min((0, 5, 10, 20, 30), key=lambda v: abs(v - outgoing.undo_delay())),
                       on_change=lambda e: db.kv_set("undo_delay", str(e.value))).props("outlined dense").classes("w-full")
 
+        with row("Me rappeler si je n'ai pas de réponse", "Proposé d'office à chaque envoi (vous pouvez le changer dans la fenêtre d'envoi). Sans réponse du destinataire après ce délai, "
+                 "le message apparaît dans « À relancer », avec un bouton qui prépare un brouillon de relance (jamais envoyé tout seul).", "220px"):
+            ui.select({0: "Jamais", 2: "Après 2 jours", 3: "Après 3 jours", 5: "Après 5 jours", 7: "Après 1 semaine", 14: "Après 2 semaines"},
+                      value=outgoing.followup_default(), on_change=lambda e: db.kv_set("followup_default", str(e.value))).props("outlined dense").classes("w-full").mark("followup-default")
+        with row("Pas de rappel pour mes réponses", "Un rappel par défaut ne concerne alors que les nouveaux messages et les transferts."):
+            ui.switch(value=outgoing.followup_skip_replies(), on_change=lambda e: db.kv_set("followup_skip_replies", "1" if e.value else "0")).props("dense").mark("followup-skip-replies")
+        with row("Pas de rappel pour les messages internes", "Quand tous les destinataires sont du même domaine que l'une de mes boîtes. Les adresses « ne pas répondre » sont toujours exclues."):
+            ui.switch(value=outgoing.followup_skip_internal(), on_change=lambda e: db.kv_set("followup_skip_internal", "1" if e.value else "0")).props("dense").mark("followup-skip-internal")
+
     with card("Signature", "draw"):
         with row("Ajouter ma signature à mes messages et à mes réponses"):
             ui.switch().props("dense").bind_value(f, "SIG_ON")

@@ -15,6 +15,50 @@ def undo_delay() -> int:
         return 10
 
 
+FOLLOWUP_CHOICES = (0, 2, 3, 5, 7, 14)  # jours proposés dans la fenêtre d'envoi et dans les réglages
+
+
+def followup_default() -> int:
+    """Rappel « pas de réponse » proposé d'office à l'envoi, en jours (0 = aucun, réglage de l'utilisateur)."""
+    try:
+        v = int(db.kv_get("followup_default") or 0)
+    except ValueError:
+        return 0
+    return v if v in FOLLOWUP_CHOICES else 0
+
+
+def _flag(key: str) -> bool:
+    return (db.kv_get(key) or "1") != "0"  # cochés par défaut
+
+
+def followup_skip_replies() -> bool:
+    return _flag("followup_skip_replies")
+
+
+def followup_skip_internal() -> bool:
+    return _flag("followup_skip_internal")
+
+
+def suggested_followup(to: str, cc: str, is_reply: bool, own_emails: set[str]) -> int:
+    """Jours de rappel à proposer pour CE message : le réglage par défaut, sauf réponses (si demandé), messages internes (tous les destinataires
+    ont une adresse du même domaine qu'une de mes boîtes, si demandé) et adresses « ne-pas-répondre ». L'utilisateur peut toujours changer."""
+    days = followup_default()
+    if not days:
+        return 0
+    if is_reply and followup_skip_replies():
+        return 0
+    addrs = [a.strip().lower().split("<")[-1].strip(" >") for a in (to or "").replace(";", ",").split(",") if a.strip()]
+    if not addrs:
+        return 0
+    if all(any(k in a.split("@")[0] for k in ("noreply", "no-reply", "donotreply", "do-not-reply", "ne-pas-repondre")) for a in addrs):
+        return 0
+    if followup_skip_internal():
+        own = {e.split("@")[-1] for e in (x.lower() for x in own_emails) if "@" in e}
+        if all(a.split("@")[-1] in own for a in addrs):
+            return 0
+    return days
+
+
 def earliest() -> datetime:
     return datetime.now(timezone.utc) + timedelta(seconds=undo_delay())
 

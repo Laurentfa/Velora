@@ -65,8 +65,9 @@ class OutboxMixin:
                         custom.set_value(want.strftime("%Y-%m-%dT%H:%M"))
                 except ValueError:
                     pass
+            own_emails = {c.email.lower() for c in sync.ACCOUNTS.values()}
             follow = ui.select({0: "Non", 2: "Dans 2 jours", 3: "Dans 3 jours", 5: "Dans 5 jours", 7: "Dans 1 semaine", 14: "Dans 2 semaines"},
-                               value=0, label="Me rappeler si je n'ai pas de réponse").props("outlined dense stack-label").classes("w-full")
+                               value=outgoing.suggested_followup(d["to"], d["cc"], bool(d.get("reply_to")), own_emails), label="Me rappeler si je n'ai pas de réponse").props("outlined dense stack-label").classes("w-full")
             receipt = ui.checkbox("Demander un accusé de réception", value=False).props("dense").mark("send-receipt")
             ui.label("Le destinataire choisit de le renvoyer ou non : sans réponse, cela ne prouve pas que le message n'a pas été lu.").classes("text-caption text-grey")
             replying = bool(m) and not self.new  # une réponse : on peut ranger la conversation d'origine en même temps

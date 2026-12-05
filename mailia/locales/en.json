@@ -2660,5 +2660,16 @@
 "✦ Voici comment j'ai compris la règle": "✦ Here's how I understood the rule",
 "🌐 Traduction en français": "🌐 Translation to French",
 "🙈 Vous êtes en copie cachée": "🙈 You are in Bcc",
-"🙈 Vous êtes en copie cachée (votre adresse n'apparaît pas dans les destinataires)": "🙈 You are in Bcc (your address does not appear in the recipients)"
+"🙈 Vous êtes en copie cachée (votre adresse n'apparaît pas dans les destinataires)": "🙈 You are in Bcc (your address does not appear in the recipients)",
+"Proposé d'office à chaque envoi (vous pouvez le changer dans la fenêtre d'envoi). Sans réponse du destinataire après ce délai, le message apparaît dans « À relancer », avec un bouton qui prépare un brouillon de relance (jamais envoyé tout seul).": "Offered by default on every send (you can change it in the send window). With no reply after this delay, the message appears in \"To follow up\", with a button that prepares a follow-up draft (never sent automatically).",
+"Jamais": "Never",
+"Après 2 jours": "After 2 days",
+"Après 3 jours": "After 3 days",
+"Après 5 jours": "After 5 days",
+"Après 1 semaine": "After 1 week",
+"Après 2 semaines": "After 2 weeks",
+"Pas de rappel pour mes réponses": "No reminder for my replies",
+"Un rappel par défaut ne concerne alors que les nouveaux messages et les transferts.": "A default reminder then applies only to new messages and forwards.",
+"Pas de rappel pour les messages internes": "No reminder for internal messages",
+"Quand tous les destinataires sont du même domaine que l'une de mes boîtes. Les adresses « ne pas répondre » sont toujours exclues.": "When all recipients are on the same domain as one of my mailboxes. \"Do not reply\" addresses are always excluded."
 }
