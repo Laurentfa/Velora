@@ -51,6 +51,11 @@ if "--mcp-stdio" in sys.argv:  # pont pour les assistants qui lancent un program
     _bridge(sys.argv)
     sys.exit(0)
 
+if "--velora-window" in sys.argv:  # fenêtre détachée d'un module (voir mailia/popout.py) : une fenêtre qui affiche une page du serveur local, rien d'autre
+    from mailia.popout import window_main as _window_main
+    _window_main(sys.argv)
+    sys.exit(0)
+
 if "--chrome-host" in sys.argv:  # relais lancé par Chrome pour l'extension Velora (messagerie native) : aucune interface
     from mailia.chromebridge import run_host as _host
     _host()
@@ -73,7 +78,7 @@ from nicegui import Client, app, background_tasks, native, run, ui
 
 from mailia import ai, aipolicy, apiserver, compose, config, db, folder_order, folder_tree, htmlmail, i18n, logs, notify, queries, search, security, settings_ui, sync, tile_order, vault, wizard
 from html import escape as html_escape
-from mailia import alerts, chromebridge, fleet, health, modules, ui_fleet
+from mailia import alerts, chromebridge, fleet, health, modules, popout, ui_fleet
 from mailia.mailpdf import message_pdf
 from mailia.textutil import for_ai, split_links
 from mailia.ui_account import friendly_error
@@ -2369,7 +2374,38 @@ async def index_page() -> None:
         open_settings(box.host, box.folders_dialog)
 
 
-index = ui.page("/")(index_page)  # la fonction reste appelable seule : les tests de l'interface la réenregistrent
+index = ui.page("/")(index_page)
+
+
+async def window_page(token: str) -> None:
+    """Page d'une fenêtre détachée (mailia/popout.py) : le contenu dessiné par le module, avec le thème de Velora. Le jeton est secret et ne vit que tant que Velora tourne."""
+    ui.colors(primary="#0a66e8", secondary="#4a9bff", accent="#0a66e8")
+    ui.dark_mode({"light": False, "dark": True}.get(db.kv_get("theme") or ""))
+    ui.add_css(CSS)
+    if (script := i18n.client_script()):
+        ui.add_head_html(script)
+    w = popout.get(token)
+    if not w:
+        ui.label("Cette fenêtre n'est plus disponible : rouvrez-la depuis Velora.").classes("text-body1 q-pa-lg")
+        return
+    ui.page_title(w["title"])
+    if lock_applies() and vault.lock_enabled(db) and vault.idle_minutes(db):  # verrouillage de Velora : une fenêtre laissée seule se vide au bout du même délai
+        def gone() -> None:
+            popout.drop(token)
+            ui.run_javascript("document.body.innerHTML = '<p style=\"padding:24px;font-family:sans-serif\">Fenêtre verrouillée : rouvrez-la depuis Velora.</p>'")
+        ui.on("idlelock", gone)
+        ui.run_javascript("""(() => { const lim = %d * 60000; let t = Date.now();
+          for (const e of ['mousemove', 'keydown', 'mousedown', 'touchstart', 'wheel']) document.addEventListener(e, () => { t = Date.now(); }, true);
+          setInterval(() => { if (Date.now() - t > lim) emitEvent('idlelock', {}); }, 15000); })()""" % vault.idle_minutes(db))
+    with ui.column().classes("w-full").style("padding:12px 16px") as host:
+        res = w["build"](host)
+        if asyncio.iscoroutine(res):
+            await res
+
+
+popout.ENABLED = not SERVER_MODE
+if not SERVER_MODE:  # les fenêtres détachées n'existent que dans l'appli de bureau
+    ui.page(popout.PREFIX + "{token}")(window_page)  # la fonction reste appelable seule : les tests de l'interface la réenregistrent
 
 
 async def outbox_loop() -> None:

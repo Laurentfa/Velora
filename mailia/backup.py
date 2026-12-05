@@ -31,6 +31,45 @@ def exportable(key: str) -> bool:
     return key.startswith(KV_PREFIXES) and not key.endswith(SKIP_SUFFIX) and not SECRET.search(key)
 
 
+def _strip_secrets(value):
+    """Sans les mots de passe, clés et jetons : les réglages d'un module sont un seul bloc JSON (« module:<id>:cfg »), dont les clés internes ne passent pas par le filtre sur le nom de la clé."""
+    if isinstance(value, dict):
+        return {k: _strip_secrets(v) for k, v in value.items() if not SECRET.search(str(k))}
+    if isinstance(value, list):
+        return [_strip_secrets(v) for v in value]
+    return value
+
+
+def _is_module_cfg(key: str) -> bool:
+    return key.startswith("module:") and key.endswith(":cfg")
+
+
+def clean_value(key: str, value: str) -> str:
+    """La valeur à écrire dans le fichier (ou à relire depuis lui) : les réglages d'un module sans leurs secrets."""
+    if not _is_module_cfg(key):
+        return value
+    try:
+        data = json.loads(value)
+    except ValueError:
+        return value
+    return json.dumps(_strip_secrets(data), ensure_ascii=False) if isinstance(data, dict) else value
+
+
+def _merge_local_secrets(key: str, value: str) -> str:
+    """À la restauration : les secrets de cet ordinateur sont conservés (le fichier n'en contient pas, ou d'anciens qu'on n'écrase pas par du vide)."""
+    if not _is_module_cfg(key):
+        return value
+    try:
+        new, old = json.loads(value), json.loads(db.kv_get(key) or "{}")
+    except ValueError:
+        return value
+    if not isinstance(new, dict) or not isinstance(old, dict):
+        return value
+    new = _strip_secrets(new)
+    new.update({k: v for k, v in old.items() if SECRET.search(str(k))})
+    return json.dumps(new, ensure_ascii=False)
+
+
 def _export_modules() -> list[dict]:
     """Les modules installés, fichiers compris (le code des modules reste dans le fichier de sauvegarde, que vous gardez chez vous)."""
     out = []
@@ -103,7 +142,7 @@ def _import_modules(items: list) -> tuple[int, int]:
 
 def export_data() -> dict:
     with db.conn() as c:
-        kv = {r["k"]: r["v"] for r in c.execute("SELECT k,v FROM kv") if exportable(r["k"]) and r["v"] is not None}
+        kv = {r["k"]: clean_value(r["k"], r["v"]) for r in c.execute("SELECT k,v FROM kv") if exportable(r["k"]) and r["v"] is not None}
         rows = lambda sql: [dict(r) for r in c.execute(sql)]
         data = {
             "app": "Velora", "version": VERSION, "date": datetime.now(timezone.utc).isoformat(),
@@ -134,7 +173,10 @@ def import_data(data: dict, with_modules: bool = False) -> dict:
         raise ValueError("Ce fichier n'est pas une sauvegarde de Velora.")
     out = {"réglages": 0, "modèles": 0, "contacts": 0, "groupes": 0, "tâches": 0, "règles": 0, "boîtes": 0, "modules": 0, "modules mis à jour": 0}
     for k, v in (data.get("kv") or {}).items():
-        if isinstance(v, str) and exportable(k) and db.kv_get(k) != v:
+        if isinstance(v, str) and exportable(k):
+            v = _merge_local_secrets(k, v)
+            if db.kv_get(k) == v:
+                continue
             db.kv_set(k, v)
             out["réglages"] += 1
     env = {k: v for k, v in (data.get("env") or {}).items() if k in ENV_KEYS and v}

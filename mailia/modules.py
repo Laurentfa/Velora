@@ -300,6 +300,37 @@ def set_send_allowed(mid: str, on: bool) -> None:
     db.kv_set("modules_send_allowed", json.dumps(sorted(ids)))
 
 
+class ViewState(dict):
+    """Réglages d'affichage d'un écran de module (filtres, période, interrupteurs) : un dictionnaire d'état qui s'écrit dans les réglages du module à chaque changement."""
+
+    def __init__(self, api, defaults: dict, keys) -> None:
+        super().__init__(defaults)
+        self._defaults = {k: defaults[k] for k in keys if k in defaults}
+        self._api, self._keys = api, tuple(keys)
+        saved = api.get("view_state")
+        if isinstance(saved, dict):
+            for k in self._keys:
+                if k in saved and type(saved[k]) is type(defaults.get(k)):
+                    super().__setitem__(k, saved[k])  # une valeur d'un autre type (réglage abîmé) est ignorée
+
+    def _save(self) -> None:
+        self._api.set("view_state", {k: self[k] for k in self._keys if k in self})
+
+    def __setitem__(self, k, v) -> None:
+        super().__setitem__(k, v)
+        if k in self._keys:
+            self._save()
+
+    def update(self, *a, **kw) -> None:
+        super().update(*a, **kw)
+        self._save()
+
+    def reset(self) -> None:
+        """Remet les réglages gardés à leurs valeurs d'origine."""
+        super().update(self._defaults)
+        self._save()
+
+
 class ModuleAPI:
     """Ce qu'un module peut faire (version 1) : ajouter une vue à la barre latérale, garder ses réglages, travailler hors du fil de la fenêtre."""
 
@@ -669,6 +700,16 @@ class ModuleAPI:
         """Le service publié sous ce nom par un autre module, ou None s'il n'existe pas (module absent, éteint ou en panne) : un module doit alors fonctionner sans lui."""
         it = services.get(name)
         return it["fn"] if it and it["module"] != self.id else None
+
+    def open_window(self, build, title: str, key: str = "", size: tuple = (1100, 820)) -> bool:
+        """Ouvre un contenu dans une vraie fenêtre de plus, déplaçable sur un autre écran (appli de bureau seulement). `build(host)` dessine le contenu avec NiceGUI (fonction ou coroutine) ;
+        `key` : nom sous lequel la position et la taille de la fenêtre sont retenues. Rend False si la fenêtre n'a pas pu s'ouvrir : le module garde alors son affichage habituel."""
+        from mailia import popout
+        return popout.open_window(build, title, f"{self.id}:{key or 'fenetre'}", size)
+
+    def view_state(self, defaults: dict, keys) -> "ViewState":
+        """Réglages d'affichage gardés d'une ouverture à l'autre et au redémarrage : `st = api.view_state({"filtre": ""}, ("filtre",))`, puis `st["filtre"] = x` les enregistre ; `st.reset()` les remet à zéro. Les clés hors de `keys` ne sont pas gardées."""
+        return ViewState(self, defaults, keys)
 
     def get(self, key: str, default=None):
         """Réglage propre au module (gardé dans la base de Velora)."""

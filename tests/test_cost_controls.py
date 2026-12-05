@@ -245,3 +245,27 @@ def test_settings_show_the_average_cost_per_call() -> None:
     from mailia import settings_ui
     assert settings_ui._per_call(337, 1_786_580) == "337 appel(s) · ≈ 5 301 / appel"
     assert settings_ui._per_call(0, 0) == "0 appel(s)" and settings_ui._per_call(3, 0) == "3 appel(s)"
+
+
+def test_backup_module_cfg_sans_secrets(tmp_path, monkeypatch):
+    """Les mots de passe rangés DANS le bloc de réglages d'un module ne sortent pas dans la sauvegarde, et ceux de cet ordinateur survivent à une restauration."""
+    from mailia import backup, db
+    db.kv_set("module:m:cfg", json.dumps({"url": "https://x", "adel_password": "S3CRET", "sub": {"api_key": "K", "ok": 1}}))
+    data = backup.export_data()
+    blob = backup.dumps(data).decode()
+    assert "S3CRET" not in blob and '"K"' not in blob and json.loads(data["kv"]["module:m:cfg"]) == {"url": "https://x", "sub": {"ok": 1}}
+    db.kv_set("module:m:cfg", json.dumps({"url": "ancien", "adel_password": "LOCAL"}))
+    backup.import_data(json.loads(blob))
+    cfg = json.loads(db.kv_get("module:m:cfg"))
+    assert cfg["url"] == "https://x" and cfg["adel_password"] == "LOCAL"
+
+
+def test_api_view_state():
+    from mailia import modules
+    api = modules.ModuleAPI({"id": "vs_test", "dir": ".", "name": "vs"})
+    st = api.view_state({"q": "", "n": 3, "tmp": 1}, ("q", "n"))
+    st["q"] = "abc"; st["tmp"] = 2
+    st2 = api.view_state({"q": "", "n": 3, "tmp": 1}, ("q", "n"))
+    assert st2["q"] == "abc" and st2["tmp"] == 1
+    st2.reset()
+    assert api.view_state({"q": "", "n": 3}, ("q", "n"))["q"] == ""
