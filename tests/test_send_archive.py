@@ -31,7 +31,7 @@ async def _reply_dialog(box, monkeypatch, tick: bool):
     b = box.boxes[-1]
     await b.open("testbox|INBOX|1")
     b.draft.update(to="alice@example.com", html="<p>Merci, c'est fait.</p>")
-    task = asyncio.create_task(b.send())
+    task = asyncio.create_task(b.send(options=True))
     return b, task, calls
 
 
@@ -92,3 +92,72 @@ async def test_the_send_dialog_offers_a_read_receipt_and_passes_the_choice_on(us
     user.find(marker="send-go").click()
     await asyncio.wait_for(task, 10)
     assert asked == [True]
+
+
+async def _direct(user, box, monkeypatch, subject: str, html: str = "<p>Merci, c'est fait.</p>"):
+    queued = []
+    from mailia import outgoing
+    real = outgoing.queue
+    monkeypatch.setattr(outgoing, "queue", lambda *a, **k: (queued.append((a, k)), real(*a, **k))[1])
+    await user.open("/")
+    add_message("testbox|INBOX|7", sender="alice@example.com", subject="Question")
+    b = box.boxes[-1]
+    await b.open("testbox|INBOX|7")
+    b.draft.update(to="alice@example.com", subject=subject, html=html, reply_to="testbox|INBOX|7")  # une réponse : pas d'avertissement « première fois »
+    return b, queued
+
+
+async def test_send_goes_straight_out_when_nothing_is_wrong(user, box, monkeypatch) -> None:
+    b, queued = await _direct(user, box, monkeypatch, "Re: Question")
+    await asyncio.wait_for(b.send(), 10)  # aucune fenêtre à valider : le message est mis en file tout de suite
+    assert len(queued) == 1 and queued[0][1].get("receipt") is False and queued[0][1].get("followup_days") == 0
+
+
+async def test_send_asks_only_when_there_is_a_warning(user, box, monkeypatch) -> None:
+    b, queued = await _direct(user, box, monkeypatch, "")  # objet vide
+    task = asyncio.create_task(b.send())
+    await user.should_see("L'objet est vide.")
+    user.find(marker="send-warn-cancel").click()
+    await asyncio.wait_for(task, 10)
+    assert queued == [], "annulé depuis l'avertissement : rien n'est parti"
+    task = asyncio.create_task(b.send())
+    await user.should_see("L'objet est vide.")
+    user.find(marker="send-warn-go").click()
+    await asyncio.wait_for(task, 10)
+    assert len(queued) == 1
+
+
+async def test_the_confirm_each_send_setting_brings_the_full_dialog_back(user, box, monkeypatch) -> None:
+    db.kv_set("send_confirm_each", "1")
+    b, queued = await _direct(user, box, monkeypatch, "Re: Question")
+    task = asyncio.create_task(b.send())
+    await user.should_see("Demander un accusé de réception")
+    user.find(marker="send-go").click()
+    await asyncio.wait_for(task, 10)
+    assert len(queued) == 1
+
+
+async def test_a_default_reminder_is_applied_on_a_direct_send(user, box, monkeypatch) -> None:
+    db.kv_set("followup_default", "3")
+    db.kv_set("followup_skip_replies", "0")
+    b, queued = await _direct(user, box, monkeypatch, "Re: Question")
+    await asyncio.wait_for(b.send(), 10)
+    assert queued[0][1].get("followup_days") == 3
+
+
+async def test_the_arrow_menu_choices_send_right_away_with_that_choice(user, box, monkeypatch) -> None:
+    b, queued = await _direct(user, box, monkeypatch, "Re: Question")
+    await asyncio.wait_for(b.send_with("follow", 5), 10)
+    await asyncio.wait_for(b.send_with("receipt", True), 10)
+    await asyncio.wait_for(b.send_with("archive", True), 10)
+    assert queued[0][1]["followup_days"] == 5 and queued[0][1]["receipt"] is False
+    assert queued[1][1]["receipt"] is True
+    assert len(queued) == 3
+
+
+async def test_a_scheduled_send_uses_the_chosen_time(user, box, monkeypatch) -> None:
+    from datetime import datetime, timedelta, timezone
+    b, queued = await _direct(user, box, monkeypatch, "Re: Question")
+    await asyncio.wait_for(b.send(preset={"when": "1h", "custom": ""}), 10)
+    at = queued[0][0][7]  # l'heure d'envoi : environ une heure plus tard
+    assert timedelta(minutes=50) < at - datetime.now(timezone.utc) < timedelta(minutes=70)

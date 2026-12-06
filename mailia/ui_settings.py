@@ -340,6 +340,9 @@ def _tab_aff(f) -> None:
                       value=min((0, 5, 10, 20, 30), key=lambda v: abs(v - outgoing.undo_delay())),
                       on_change=lambda e: db.kv_set("undo_delay", str(e.value))).props("outlined dense").classes("w-full")
 
+        with row("Demander confirmation à chaque envoi", "Éteint : « Envoyer » part tout de suite (le bouton « Annuler » reste disponible pendant le délai) et une fenêtre n'apparaît que s'il y a un souci. "
+                 "Allumé : la fenêtre complète s'ouvre à chaque envoi (moment, rappel, accusé de réception)."):
+            ui.switch(value=(db.kv_get("send_confirm_each") or "0") == "1", on_change=lambda e: db.kv_set("send_confirm_each", "1" if e.value else "0")).props("dense").mark("send-confirm-each")
         with row("Me rappeler si je n'ai pas de réponse", "Proposé d'office à chaque envoi (vous pouvez le changer dans la fenêtre d'envoi). Sans réponse du destinataire après ce délai, "
                  "le message apparaît dans « À relancer », avec un bouton qui prépare un brouillon de relance (jamais envoyé tout seul).", "220px"):
             ui.select({0: "Jamais", 2: "Après 2 jours", 3: "Après 3 jours", 5: "Après 5 jours", 7: "Après 1 semaine", 14: "Après 2 semaines"},

@@ -2671,5 +2671,15 @@
 "Pas de rappel pour mes réponses": "No reminder for my replies",
 "Un rappel par défaut ne concerne alors que les nouveaux messages et les transferts.": "A default reminder then applies only to new messages and forwards.",
 "Pas de rappel pour les messages internes": "No reminder for internal messages",
-"Quand tous les destinataires sont du même domaine que l'une de mes boîtes. Les adresses « ne pas répondre » sont toujours exclues.": "When all recipients are on the same domain as one of my mailboxes. \"Do not reply\" addresses are always excluded."
+"Quand tous les destinataires sont du même domaine que l'une de mes boîtes. Les adresses « ne pas répondre » sont toujours exclues.": "When all recipients are on the same domain as one of my mailboxes. \"Do not reply\" addresses are always excluded.",
+"Demander confirmation à chaque envoi": "Ask for confirmation on every send",
+"Éteint : « Envoyer » part tout de suite (le bouton « Annuler » reste disponible pendant le délai) et une fenêtre n'apparaît que s'il y a un souci. Allumé : la fenêtre complète s'ouvre à chaque envoi (moment, rappel, accusé de réception).": "Off: \"Send\" goes out right away (the \"Undo\" button stays available during the delay) and a window only appears if something is wrong. On: the full window opens on every send (timing, reminder, read receipt).",
+"Options d'envoi…": "Send options…",
+"Options d'envoi : programmer, me rappeler sans réponse, accusé de réception": "Send options: schedule, remind me if no reply, read receipt",
+"Programmer l'envoi…": "Schedule send…",
+"Programmer l'envoi": "Schedule send",
+"Programmer": "Schedule",
+"Me rappeler sans réponse": "Remind me if no reply",
+"Envoyer avec accusé de réception": "Send with read receipt",
+"Envoyer et archiver la conversation": "Send and archive the conversation"
 }

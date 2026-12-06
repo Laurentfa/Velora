@@ -112,8 +112,20 @@ class DraftsMixin:
             with ui.row().classes("abbottom"):  # Envoyer et Annuler à gauche, les pièces jointes à droite : une seule rangée, jamais de retour à la ligne
                 with ui.element("div").classes("agrp abl"):
                     with ui.row().classes("items-center gap-1 no-wrap abl"):
-                        with ui.button("Envoyer", on_click=self.send).props("unelevated no-caps no-wrap dense").classes("absend"):
+                        with ui.button("Envoyer", on_click=lambda: self.send()).props("unelevated no-caps no-wrap dense").classes("absend").mark("compose-send"):
                             ui.html(icons.svg("send", 17), sanitize=False)
+                        with ui.button(icon="expand_more").props("flat dense round no-caps").classes("abmore").tooltip("Options d'envoi : programmer, me rappeler sans réponse, accusé de réception"):
+                            with ui.menu():
+                                ui.menu_item("Programmer l'envoi…", on_click=lambda: self.send_with("schedule")).mark("send-schedule")
+                                with ui.menu_item("Me rappeler sans réponse", auto_close=False).mark("send-remind"):
+                                    with ui.item_section().props("side"):
+                                        ui.icon("keyboard_arrow_right")
+                                    with ui.menu().props('anchor="top end" self="top start"'):
+                                        for days, label in ((2, "Dans 2 jours"), (3, "Dans 3 jours"), (5, "Dans 5 jours"), (7, "Dans 1 semaine"), (14, "Dans 2 semaines")):
+                                            ui.menu_item(label, on_click=lambda days=days: self.send_with("follow", days))
+                                ui.menu_item("Envoyer avec accusé de réception", on_click=lambda: self.send_with("receipt", True)).mark("send-receipt-menu")
+                                if self.cur and not self.new:
+                                    ui.menu_item("Envoyer et archiver la conversation", on_click=lambda: self.send_with("archive", True)).mark("send-archive-menu")
                         ui.button("Annuler", on_click=self.cancel_compose).props("flat no-caps no-wrap dense").classes("abcancel")
                         self.save_label = ui.label("").classes("abstate")
                 with ui.element("div").classes("agrp abatt"):
