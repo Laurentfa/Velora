@@ -63,8 +63,13 @@ if "--chrome-host" in sys.argv:  # relais lancé par Chrome pour l'extension Vel
 
 if __name__ == "__main__" and multiprocessing.current_process().name == "MainProcess" and not os.environ.get("VELORA_MULTI"):
     from mailia import instance as _instance  # une seule copie de Velora : une deuxième copie ramène la fenêtre de la première au premier plan, puis s'arrête
+    from mailia import openfile as _openfile  # « Ouvrir avec Velora » : des PDF reçus en argument (Windows, lancement à froid sur Mac)
+    _pdfs = _openfile.pdf_paths(sys.argv)
     if not _instance.claim():
+        if _pdfs:
+            _openfile.send(_pdfs)  # la copie qui tourne les ouvre dans le module PDF
         sys.exit(0)
+    _openfile.PENDING.extend(_pdfs)  # cette copie est la première : la première fenêtre les ouvrira
 
 from mailia import perf  # en premier : le chronomètre de démarrage part d'ici
 from mailia import nicegui_tweaks
@@ -2299,6 +2304,8 @@ async def index_page() -> None:
         return
     box = Mailbox()
     modules.client_boxes[ui.context.client.id] = box  # ModuleAPI.preview_file retrouve ainsi l'aperçu de cette fenêtre
+    from mailia import openfile
+    openfile.drain(box)  # PDF reçus par « Ouvrir avec » avant que cette fenêtre existe
     ua = ""
     try:
         ua = ui.context.client.request.headers.get("user-agent", "")

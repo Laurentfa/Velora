@@ -530,6 +530,65 @@ def ensure_window_visible(stop: threading.Event | None = None, tries: int = 30, 
         time.sleep(every)
 
 
+_opener: list = []  # le récepteur de l'événement « ouvrir un document » (gardé en vie)
+
+
+def watch_open_documents() -> None:
+    """macOS : « Ouvrir avec Velora » sur un PDF envoie un événement « ouvrir un document » à la fenêtre native ; elle transmet les chemins au programme principal
+    (voir openfile.py). Installé dès que l'application a fini de démarrer (avant, le système met son propre récepteur)."""
+    try:
+        import objc
+        from AppKit import NSApplication
+        from Foundation import NSAppleEventManager, NSObject
+        from PyObjCTools import AppHelper
+
+        class VeloraOpener(NSObject):
+            @objc.typedSelector(b"v@:@@")
+            def handleOpen_withReply_(self, event, reply):
+                try:
+                    desc = event.paramDescriptorForKeyword_(0x2d2d2d2d)  # '----' : la liste des documents
+                    items = [desc.descriptorAtIndex_(i) for i in range(1, desc.numberOfItems() + 1)] if desc is not None and desc.numberOfItems() else [desc]
+                    paths = []
+                    for it in items:
+                        u = it.fileURLValue() if it is not None else None  # sait lire un descripteur de fichier (« furl » ou « alis »)
+                        if u is not None and u.path():
+                            paths.append(str(u.path()))
+                    from . import openfile
+                    pdfs = [p for p in paths if p.lower().endswith(".pdf")]
+                    from . import instance
+                    instance._note(f"ouvrir avec : {len(paths)} document(s) reçu(s) du système ({len(pdfs)} PDF)")  # écriture directe : cette fenêtre n'a pas les journaux de l'appli
+                    if pdfs and not openfile.send(pdfs):
+                        instance._note("ouvrir avec : le programme principal n'a pas répondu")
+                except Exception as e:  # noqa: BLE001
+                    try:
+                        from . import instance
+                        instance._note(f"ouvrir avec : événement non traité ({type(e).__name__} : {str(e)[:150]})")
+                    except Exception:  # noqa: BLE001
+                        pass
+
+        def install() -> None:
+            if not _opener:
+                _opener.append(VeloraOpener.alloc().init())
+            NSAppleEventManager.sharedAppleEventManager().setEventHandler_andSelector_forEventClass_andEventID_(
+                _opener[0], b"handleOpen:withReply:", 0x61657674, 0x6f646f63)  # 'aevt', 'odoc'
+            from . import instance
+            instance._note("ouvrir avec : récepteur installé dans la fenêtre native")
+
+        AppHelper.callAfter(install)  # tout de suite (un lancement à froid envoie l'événement dès le démarrage)
+
+        def later() -> None:
+            for _ in range(60):  # puis une fois l'application lancée, et encore après : le système repose son propre récepteur à la fin du démarrage
+                if NSApplication.sharedApplication().isRunning():
+                    break
+                time.sleep(0.25)
+            AppHelper.callAfter(install)
+            time.sleep(3)
+            AppHelper.callAfter(install)
+        threading.Thread(target=later, daemon=True, name="ouvrir-avec").start()
+    except Exception:  # noqa: BLE001
+        log.warning("ouvrir avec : récepteur non installé", exc_info=True)
+
+
 def setup() -> None:
     """Fenêtre native (macOS) : la bibliothèque de fenêtre supprime tout menu clic droit hors mode débogage.
     On rétablit le menu standard (couper, copier, coller, orthographe…) sans les entrées qui feraient quitter l'appli."""
@@ -540,6 +599,7 @@ def setup() -> None:
         threading.Thread(target=watch_print, daemon=True, name="impression").start()
         threading.Thread(target=watch_iphone, daemon=True, name="iphone").start()
         threading.Thread(target=ensure_window_visible, daemon=True, name="position-fenetre").start()
+        watch_open_documents()
     if sys.platform != "darwin":
         return
     try:

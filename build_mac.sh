@@ -38,6 +38,14 @@ fi
 # Images distantes en http:// (logo de signature hébergé sans HTTPS, newsletters) : sans cette exception, la fenêtre macOS les bloque
 /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PL" 2>/dev/null
 /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent bool true" "$PL" 2>/dev/null
+# Fichiers PDF : Velora apparaît dans « Ouvrir avec » (rang « Alternate » : il ne prend PAS la place d'Aperçu ou de l'application choisie par défaut)
+/usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes array" "$PL" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes:0 dict" "$PL" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes:0:CFBundleTypeName string Document PDF" "$PL" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes:0:CFBundleTypeRole string Editor" "$PL" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes:0:LSHandlerRank string Alternate" "$PL" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes array" "$PL" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string com.adobe.pdf" "$PL" 2>/dev/null
 # langues de l'appli : sans cela macOS la croit uniquement anglaise et affiche en anglais ses propres menus (clic droit dans un champ : Copy, Paste, Look Up…)
 /usr/libexec/PlistBuddy -c "Set :CFBundleDevelopmentRegion fr" "$PL" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDevelopmentRegion string fr" "$PL" 2>/dev/null
 /usr/libexec/PlistBuddy -c "Add :CFBundleLocalizations array" "$PL" 2>/dev/null

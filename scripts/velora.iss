@@ -29,5 +29,13 @@ Name: "{group}\Velora"; Filename: "{app}\Velora.exe"
 Name: "{autodesktop}\Velora"; Filename: "{app}\Velora.exe"; Tasks: desktop
 [Tasks]
 Name: "desktop"; Description: "Créer un raccourci sur le Bureau"; Flags: unchecked
+[Registry]
+; « Ouvrir avec » pour les PDF : Velora est proposé dans la liste, SANS devenir l'application par défaut (aucune valeur par défaut de .pdf n'est touchée).
+Root: HKCU; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "Velora.pdf"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Velora.pdf"; ValueType: string; ValueName: ""; ValueData: "Document PDF"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Velora.pdf\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Velora.exe,0"
+Root: HKCU; Subkey: "Software\Classes\Velora.pdf\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Velora.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Applications\Velora.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Velora.exe"" ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\Velora.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""
 [Run]
 Filename: "{app}\Velora.exe"; Description: "Lancer Velora"; Flags: nowait postinstall skipifsilent

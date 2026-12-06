@@ -36,7 +36,7 @@ def _bind() -> socket.socket:
 def _ask(cmd: str, timeout: float = 2.0) -> str | None:
     try:
         with socket.create_connection(("127.0.0.1", PORT), timeout=timeout) as c:
-            c.sendall((cmd + "\n").encode("ascii"))
+            c.sendall((cmd + "\n").encode("utf-8"))
             c.settimeout(timeout)
             return c.recv(128).decode("utf-8", "ignore").strip()
     except OSError:
@@ -52,7 +52,14 @@ def _serve(sock: socket.socket) -> None:
         with conn:
             try:
                 conn.settimeout(2)
-                cmd = conn.recv(64).decode("ascii", "ignore").strip()
+                raw = conn.recv(4096)
+                if raw.startswith(b"open "):  # « open <chemin> » : un PDF à ouvrir (voir openfile.py)
+                    conn.sendall(f"VELORA {os.getpid()} {'closing' if _state['closing'] else 'running'}\n".encode("ascii"))
+                    if not _state["closing"]:
+                        path = raw[5:].decode("utf-8", "ignore").strip()
+                        threading.Thread(target=_safe_open, args=(path,), name="velora-open", daemon=True).start()
+                    continue
+                cmd = raw[:64].decode("ascii", "ignore").strip()
                 if cmd in ("hello", "show"):
                     conn.sendall(f"VELORA {os.getpid()} {'closing' if _state['closing'] else 'running'}\n".encode("ascii"))
                     if cmd == "show" and not _state["closing"]:
@@ -117,6 +124,16 @@ def _safe_show() -> None:
             log.info("deuxième lancement : %d fenêtre(s) Velora ramenée(s) au premier plan", n)
         except Exception:  # noqa: BLE001
             log.info("deuxième lancement : fenêtre non ramenée par Windows", exc_info=True)
+
+
+def _safe_open(path: str) -> None:
+    """Dans la copie qui tourne : ouvre un PDF reçu et ramène la fenêtre au premier plan."""
+    try:
+        from . import openfile
+        openfile.on_open_request(path)
+    except Exception:  # noqa: BLE001
+        log.info("PDF reçu : échec", exc_info=True)
+    _safe_show()
 
 
 def _note(text: str) -> None:
