@@ -71,7 +71,30 @@ class OutboxMixin:
         await self.send(preset={what: value})
 
     async def send(self, options: bool = False, preset: dict | None = None) -> None:
-        """« Envoyer » : envoi direct (avec la barre « Annuler » pendant le délai) ; `options=True` ou le réglage « confirmation à chaque envoi » : fenêtre complète."""
+        """« Envoyer » : envoi direct (avec la barre « Annuler » pendant le délai) ; `options=True` ou le réglage « confirmation à chaque envoi » : fenêtre complète.
+        Un second clic pendant qu'un envoi est en cours (fenêtre d'avertissement ouverte, mise en file) est ignoré : jamais deux envois du même message."""
+        if getattr(self, "_sending", False):
+            return
+        self._sending = True
+        try:
+            await self._send(options, preset)
+        finally:
+            self._sending = False
+
+    @staticmethod
+    def api_send_hint(draft_id) -> str:
+        """Heure d'envoi demandée par une clé d'API pour ce brouillon (valable seulement si elle est encore dans le futur), au format du champ date et heure ; sinon vide."""
+        hint = db.kv_get(f"api_send_at:{draft_id}") if draft_id else ""
+        if not hint:
+            return ""
+        try:
+            want = datetime.fromisoformat(hint.replace("Z", "+00:00"))
+            want = (want if want.tzinfo else want.astimezone()).astimezone()
+        except ValueError:
+            return ""
+        return want.strftime("%Y-%m-%dT%H:%M") if want > datetime.now().astimezone() else ""
+
+    async def _send(self, options: bool, preset: dict | None) -> None:
         d, m = self.draft, self.cur
         if self.fwd_loading():
             return ui.notify("Les pièces jointes du message transféré sont encore en cours de chargement : patientez un instant.", type="warning")
@@ -91,6 +114,9 @@ class OutboxMixin:
                 return
             choice = {"when": "now", "custom": "", "archive": False, "receipt": False,
                       "follow": outgoing.suggested_followup(d["to"], d["cc"], bool(d.get("reply_to")), own_emails)}
+            hint = self.api_send_hint(d.get("id"))
+            if hint:  # une clé d'API a demandé un envoi à cette heure : respectée aussi à l'envoi direct (le menu de la flèche d'Envoyer garde la priorité)
+                choice.update({"when": "custom", "custom": hint})
             choice.update(preset or {})  # choix venu du menu de la flèche d'Envoyer
             if not replying:
                 choice["archive"] = False
@@ -112,16 +138,10 @@ class OutboxMixin:
                                  value="now", label="Quand ?").props("outlined dense stack-label").classes("w-full q-mt-sm")
                 custom = ui.input("Date et heure d'envoi").props("outlined dense stack-label type=datetime-local").classes("w-full")
                 custom.bind_visibility_from(when, "value", backward=lambda v: v == "custom")
-                hint = db.kv_get(f"api_send_at:{d.get('id')}") if d.get("id") else ""
+                hint = self.api_send_hint(d.get("id"))
                 if hint:  # une clé d'API a demandé un envoi à cette heure : proposée d'office, vous gardez la main
-                    try:
-                        want = datetime.fromisoformat(hint.replace("Z", "+00:00"))
-                        want = (want if want.tzinfo else want.astimezone()).astimezone()
-                        if want > datetime.now().astimezone():
-                            when.set_value("custom")
-                            custom.set_value(want.strftime("%Y-%m-%dT%H:%M"))
-                    except ValueError:
-                        pass
+                    when.set_value("custom")
+                    custom.set_value(hint)
                 own_emails = {c.email.lower() for c in sync.ACCOUNTS.values()}
                 follow = ui.select({0: "Non", 2: "Dans 2 jours", 3: "Dans 3 jours", 5: "Dans 5 jours", 7: "Dans 1 semaine", 14: "Dans 2 semaines"},
                                    value=outgoing.suggested_followup(d["to"], d["cc"], bool(d.get("reply_to")), own_emails), label="Me rappeler si je n'ai pas de réponse").props("outlined dense stack-label").classes("w-full")

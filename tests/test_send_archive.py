@@ -161,3 +161,37 @@ async def test_a_scheduled_send_uses_the_chosen_time(user, box, monkeypatch) -> 
     await asyncio.wait_for(b.send(preset={"when": "1h", "custom": ""}), 10)
     at = queued[0][0][7]  # l'heure d'envoi : environ une heure plus tard
     assert timedelta(minutes=50) < at - datetime.now(timezone.utc) < timedelta(minutes=70)
+
+
+def test_api_send_hint_future_only(tmp_path):
+    """Heure d'envoi demandée par une clé d'API : reprise seulement si elle est dans le futur, sinon ignorée (jamais d'erreur)."""
+    from datetime import datetime, timedelta
+
+    from mailia.ui_outbox import OutboxMixin
+    fut = (datetime.now().astimezone() + timedelta(hours=3)).isoformat()
+    past = (datetime.now().astimezone() - timedelta(hours=3)).isoformat()
+    db.kv_set("api_send_at:d-fut", fut)
+    db.kv_set("api_send_at:d-past", past)
+    db.kv_set("api_send_at:d-bad", "pas une date")
+    assert len(OutboxMixin.api_send_hint("d-fut")) == 16 and "T" in OutboxMixin.api_send_hint("d-fut")
+    assert OutboxMixin.api_send_hint("d-past") == ""
+    assert OutboxMixin.api_send_hint("d-bad") == ""
+    assert OutboxMixin.api_send_hint("d-none") == ""
+    assert OutboxMixin.api_send_hint(None) == ""
+
+
+def test_send_ignores_second_click_while_sending():
+    """Un second clic sur Envoyer pendant un envoi en cours ne fait rien (pas de double envoi)."""
+    from mailia.ui_outbox import OutboxMixin
+    obj = OutboxMixin.__new__(OutboxMixin)
+    obj._sending = True
+    called = []
+
+    async def fake(options, preset):
+        called.append(1)
+    obj._send = fake
+    asyncio.run(obj.send())
+    assert called == [] and obj._sending is True
+    obj._sending = False
+    asyncio.run(obj.send())
+    assert called == [1] and obj._sending is False
