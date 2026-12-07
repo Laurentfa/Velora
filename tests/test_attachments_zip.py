@@ -53,3 +53,13 @@ async def test_the_zip_button_shows_for_several_attachments_and_saves_one_archiv
     await wait_until(lambda: saved)
     assert saved[0][0] == "Mon dossier.zip"
     assert zipfile.ZipFile(BytesIO(saved[0][1])).namelist() == ["devis.pdf", "photo.jpg"]
+
+
+def test_safe_filename_is_valid_on_windows_and_mac() -> None:
+    from mailia.ui_files import safe_filename
+    assert safe_filename('Voyage: Prague ?* "été"<1>|.zip') == "Voyage_ Prague __ _été__1__.zip"
+    assert safe_filename("rapport. ") == "rapport" and safe_filename("...") == "piece-jointe" and safe_filename("") == "piece-jointe"
+    assert safe_filename("CON") == "_CON" and safe_filename("nul.txt") == "_nul.txt" and safe_filename("COM1.pdf") == "_COM1.pdf" and safe_filename("console.pdf") == "console.pdf"
+    long = safe_filename("a" * 300 + ".zip")
+    assert len(long) <= 120 and long.endswith(".zip")
+    assert safe_filename("../../etc/passwd") == "passwd" and safe_filename("C:\\Users\\x\\fichier.pdf") == "fichier.pdf"

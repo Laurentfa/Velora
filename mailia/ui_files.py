@@ -1,7 +1,6 @@
 """Pièces jointes : aperçu, résumé IA, téléchargement, ajout au message, images et signature dans le texte."""
 import base64
 import json
-import os
 import re
 import zipfile
 from io import BytesIO
@@ -12,6 +11,22 @@ from nicegui import app, background_tasks, run, ui
 from mailia import ai, aipolicy, compose, config, htmlmail, modules, preview, security, sync
 
 from mailia.ui_common import SERVER_MODE, can_print, human_size, log, mark_downloaded, open_to_print, reveal
+
+
+_WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$", re.I)
+
+
+def safe_filename(name: str, fallback: str = "piece-jointe", limit: int = 120) -> str:
+    """Nom de fichier accepté par Windows comme par macOS : sans caractère interdit, sans espace ni point à la fin (Windows les supprime ou refuse), sans nom réservé (CON, NUL, COM1…),
+    et pas trop long (le chemin entier est limité à 260 caractères sous Windows). L'extension est conservée quand on raccourcit."""
+    n = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", re.split(r"[\\/]", name or "")[-1]).strip(". ")  # les deux séparateurs, sur Mac comme sur Windows
+    if len(n) > limit:
+        stem, dot, ext = n.rpartition(".")
+        n = (stem[:limit - len(ext) - 1] + "." + ext) if dot and 0 < len(ext) <= 10 else n[:limit]
+        n = n.strip(". ")
+    if not n or _WIN_RESERVED.match(n):
+        n = ("_" + n) if n else fallback
+    return n
 
 
 class FilesMixin:
@@ -107,7 +122,11 @@ class FilesMixin:
         mark_downloaded(path)
         return path
 
-    def _download_done(self, name: str, path: Path | None, err: OSError | None) -> None:
+    def _download_done(self, name: str, path: Path | None, err: Exception | None) -> None:
+        if err is not None and not isinstance(err, OSError):
+            log.warning("enregistrement de %s impossible : %s", name, type(err).__name__, exc_info=err)
+            ui.notify(f"Enregistrement impossible : {type(err).__name__} : {err}", type="negative", multi_line=True, timeout=0, close_button="OK")
+            return
         if err is not None:  # sous macOS : « Operation not permitted » tant que Velora n'a pas l'accès au dossier Téléchargements
             log.warning("enregistrement de %s impossible : %s", name, err)
             ui.notify(f"Enregistrement impossible dans Téléchargements ({err.strerror or type(err).__name__}). Sous macOS, autorisez Velora dans Réglages Système › "
@@ -117,16 +136,16 @@ class FilesMixin:
         reveal(path)
 
     async def _save_download_async(self, name: str, data: bytes) -> None:
-        def work() -> tuple[Path | None, OSError | None]:
+        def work() -> tuple[Path | None, Exception | None]:
             try:
                 return self.write_download(name, data), None
-            except OSError as e:
+            except Exception as e:  # noqa: BLE001 — pas seulement OSError : une erreur d'une autre sorte ne doit jamais disparaître dans la tâche de fond
                 return None, e
         path, err = await run.io_bound(work)  # l'interface reste libre pendant que macOS pose sa question d'autorisation
         self._download_done(name, path, err)
 
     def _save_download(self, name: str, data: bytes) -> None:
-        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", os.path.basename(name)).strip(". ") or "piece-jointe"
+        name = safe_filename(name)
         if SERVER_MODE:  # navigateur / téléphone : téléchargement classique
             ui.download.content(data, name)
             return
@@ -139,7 +158,7 @@ class FilesMixin:
         out = BytesIO()
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             for name, data in files:
-                name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", os.path.basename(name or "")).strip(". ") or "piece-jointe"
+                name = safe_filename(name)
                 base, n = name, 1
                 while name.lower() in used:
                     name = f"{Path(base).stem} ({n}){Path(base).suffix}"
@@ -165,14 +184,17 @@ class FilesMixin:
         ui.notify("Préparation de l'archive…")
         try:
             files = []
-            for a in atts:
+            for i, a in enumerate(atts, 1):
                 data, name = await run.io_bound(sync.fetch_attachment, m, a)
                 files.append((name or a.get("name", ""), data))
+                log.info("archive des pièces jointes : %d/%d lue (%d octets)", i, len(atts), len(data or b""))  # si l'archive « ne finit jamais » : le journal dit où elle s'arrête
             blob = await run.io_bound(self.zip_bundle, files)
-        except Exception as e:  # noqa: BLE001
-            return ui.notify(f"Téléchargement impossible : {e}", type="negative", multi_line=True)
-        title = re.sub(r"^(re|tr|fwd?)\s*:\s*", "", (m.get("subject") or "").strip(), flags=re.I)[:60].strip() or "pieces-jointes"
-        self._save_download(f"{title}.zip", blob)
+            title = re.sub(r"^(re|tr|fwd?)\s*:\s*", "", (m.get("subject") or "").strip(), flags=re.I)[:60].strip() or "pieces-jointes"
+            log.info("archive des pièces jointes : %d fichier(s), %d octets", len(files), len(blob))
+            self._save_download(f"{title}.zip", blob)
+        except Exception as e:  # noqa: BLE001 — quelle que soit l'erreur : message visible et trace dans le journal
+            log.warning("archive des pièces jointes impossible : %s", type(e).__name__, exc_info=True)
+            ui.notify(f"Téléchargement impossible : {e}", type="negative", multi_line=True)
 
     def attachments_zip_button(self, atts: list[dict], msg: dict | None = None) -> None:
         if len(atts) > 1:
