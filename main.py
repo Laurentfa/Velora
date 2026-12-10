@@ -1545,6 +1545,8 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
         self.refresh_title()
         self.chips.refresh()
         await self.reload(force=True)
+        if view not in modules.views and view != "brief" and self.cur:
+            await self._center_current()  # retour d'une page de module : la liste se recentre sur le mail resté ouvert
         if view in modules.views and self.rows_area is not None:  # page de module : on la retrouve à la hauteur où on l'avait laissée
             pos = float(self._scroll_pos.get(view, 0) or 0)
             if pos > 0:
@@ -1660,6 +1662,31 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                     self._keep_scroll()
                 self.rows_view.refresh()
             self.rows_sig = sig
+
+    async def _center_current(self) -> None:
+        """Le mail ouvert reste à droite quand on passe par une page de module ; au retour sur la liste, on le retrouve (la liste repart à 80 mails : on l'allonge, par paliers, jusqu'à ce qu'il y soit)
+        puis on le met au milieu de la colonne ; sa ligne est surlignée par le dessin de la liste (row_selection)."""
+        ck = (self.cur or {}).get("ckey")
+        if not ck or self.view in NOLIST_VIEWS or self.q:
+            return
+        for _ in range(4):
+            if any(r.get("ckey") == ck for r in self.rows):
+                break
+            if len(self.rows) < self.limit:  # la liste est entière : le mail n'y est pas (autre dossier)
+                return
+            self.limit *= 2
+            await self.reload(force=True)
+        row = next((r for r in self.rows if r.get("ckey") == ck), None)
+        if row is None or self.rows_area is None or self.rows_area.is_deleted:
+            return
+        js = ("(()=>{const root=document.getElementById(%s);const sc=root&&root.querySelector('.q-scrollarea__container');if(!sc)return;"
+              "const fix=()=>{const r=Array.from(sc.querySelectorAll('[data-id]')).find(e=>e.getAttribute('data-id')===%s);if(!r)return;"
+              "const a=sc.getBoundingClientRect(),b=r.getBoundingClientRect();sc.scrollTop+=(b.top+b.height/2)-(a.top+a.height/2);};"
+              "[60,250,700].forEach(ms=>setTimeout(fix,ms));})()" % (json.dumps(f"c{self.rows_area.id}"), json.dumps(row["id"])))
+        try:
+            self.rows_area.client.run_javascript(js)
+        except Exception:  # noqa: BLE001 — pas de page : rien à centrer
+            pass
 
     def _keep_scroll(self) -> None:
         """Juste avant de redessiner la liste (un mail est arrivé, un message a changé de place) : le navigateur retient le premier mail visible et sa place à l'écran, puis, une fois la liste redessinée, remet CE mail au

@@ -6,7 +6,7 @@ from datetime import datetime
 
 from nicegui import background_tasks, run, ui
 
-from mailia import ai, apple_writer, compose, config, contacts_ui, db, htmlmail, icons, queries, sync
+from mailia import ai, apple_writer, compose, config, contacts_ui, db, htmlmail, icons, modules, queries, sync
 from mailia.textutil import html_to_text
 
 from mailia.ui_common import ago, label_of, log, make_editor, tbtn
@@ -97,6 +97,7 @@ class DraftsMixin:
                                 ui.separator()
                                 ui.menu_item("Enregistrer mon message comme modèle…", on_click=self.save_as_template)
                                 ui.menu_item("Gérer mes modèles…", on_click=self.manage_templates)
+                        self.composer_tools()  # outils des modules (ex. résumé du patient) : réponse, transfert ou message neuf
                 if config.ai_enabled() or (apple_writer.enabled() and apple_writer.available()):
                     with ui.element("div").classes("agrp"):
                         with ui.element("div").classes("aseg"):
@@ -138,6 +139,21 @@ class DraftsMixin:
             # la barre d'actions (et le bouton Envoyer) est au-dessus du texte : on n'a pas à descendre en bas d'un long message
             self.editor = make_editor(d["html"], lambda e: d.__setitem__("html", e.value or ""))
             self.editor.classes("q-mt-sm")
+
+    def composer_tools(self) -> None:
+        """Boutons ajoutés par les modules à la rangée d'outils de la rédaction (voir ModuleAPI.add_composer_tool). L'erreur d'un module reste dans son coin."""
+        message = (self.fwd_src if str(self.draft.get("reply_to") or "").startswith("fwd:") else None) if self.new else self.cur  # le message auquel on répond, ou celui qu'on transfère ; None pour un message neuf
+
+        def insert(html: str) -> None:  # l'éditeur est créé plus bas que la barre d'outils : on le retrouve au moment d'insérer
+            ed = self.editor
+            ed.client.run_javascript(f"mailiaInsert({json.dumps(ed.html_id)}, {json.dumps(html)})")
+        for it in sorted(modules.slots.get("composer", []), key=lambda x: (x.get("order", 100), x["module"])):
+            api = modules.ModuleAPI({"id": it["module"], "dir": modules.DIR / it["module"], "name": it["module"]})
+            try:
+                with tbtn(it["icon"], it["label"]).mark(f"compose-tool-{it['module']}"):
+                    it["build"](api, self, message, insert)
+            except Exception:  # noqa: BLE001
+                log.exception("module %s : échec de l'outil de rédaction", it["module"])
 
     def set_importance(self, level: int) -> None:
         self.draft["importance"] = level

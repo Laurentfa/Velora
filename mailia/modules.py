@@ -39,7 +39,7 @@ busy_tasks: dict[int, dict] = {}  # opérations longues en cours déclarées par
 _busy_lock = threading.Lock()
 _busy_counter = itertools.count(1)
 BUSY_MAX_SECONDS = 4 * 3600  # une déclaration oubliée ne bloque pas les mises à jour plus longtemps que cela
-slots: dict[str, list] = {"reader": [], "hover": [], "sent": [], "attachment": [], "tplvars": []}  # emplacements dans l'interface : "reader" = sous les réponses rapides d'un message ; "sent" = après l'envoi d'un message
+slots: dict[str, list] = {"reader": [], "hover": [], "sent": [], "attachment": [], "tplvars": [], "composer": []}  # emplacements dans l'interface : "reader" = sous les réponses rapides d'un message ; "sent" = après l'envoi d'un message
 status: dict[str, str] = {}   # identifiant de module -> "ok" ou message d'erreur
 
 
@@ -351,6 +351,12 @@ class ModuleAPI:
         """Ajoute un outil sous les réponses rapides d'un message. build(api, mailbox, message) le dessine avec NiceGUI (message : le message affiché, un dict).
         order : position parmi les outils des modules (les plus petits d'abord, à égalité par nom de module)."""
         slots["reader"].append({"module": self.id, "build": build, "order": order})
+
+    def add_composer_tool(self, label: str, icon: str, build, order: int = 100) -> None:
+        """Ajoute un bouton à la rangée d'outils de la fenêtre de rédaction (réponse, transfert ou message neuf), à côté de « Modèles ».
+        build(api, mailbox, message, insert) dessine ce que le bouton ouvre (en général un `ui.menu()`) ; message : le message auquel on répond ou qu'on transfère (un dict), None pour un message neuf ;
+        insert(html) place du HTML dans le corps du message, à l'endroit du curseur (images en data: autorisées)."""
+        slots["composer"].append({"module": self.id, "label": label, "icon": icon, "build": build, "order": order})
 
     def on_message_hover(self, fn) -> None:
         """Appelle fn(message) quand la souris s'arrête sur un message de la liste (0,35 s sans bouger, un seul appel pour le dernier message survolé).
