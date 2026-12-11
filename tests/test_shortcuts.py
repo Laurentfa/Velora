@@ -31,7 +31,7 @@ async def open_composer(user, box):
 
 def trigger_fav(user, ref):
     """Simule le clic sur l'étoile d'une ligne de la liste du champ « À » (événement « fav » du champ)."""
-    (sel,) = [e for e in user.client.elements.values() if isinstance(e, ui.select) and e.props.get("label") == "À"]
+    (sel,) = [e for e in user.client.elements.values() if isinstance(e, ui.select) and (e.props.get("label") or e.props.get("prefix")) == "À"]
     with user.client:
         for listener in sel._event_listeners.values():
             if listener.type == "fav":
@@ -68,7 +68,7 @@ async def test_the_star_works_on_groups(user: User, box) -> None:
 async def test_the_star_sends_the_row_rank_as_the_browser_does(user: User, box) -> None:
     db.contact_save("claire@exemple.fr", "Claire Martin", "manual")
     await open_composer(user, box)
-    (sel,) = [e for e in user.client.elements.values() if isinstance(e, ui.select) and e.props.get("label") == "À"]
+    (sel,) = [e for e in user.client.elements.values() if isinstance(e, ui.select) and (e.props.get("label") or e.props.get("prefix")) == "À"]
     rank = sel._values.index("claire@exemple.fr")
     trigger_fav(user, rank)
     assert next(c for c in db.contacts_list() if c["email"] == "claire@exemple.fr")["favorite"]

@@ -122,6 +122,12 @@ body.resizing iframe{pointer-events:none}
 .absend{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 84%,#fff),var(--accent))!important;color:#fff!important;min-height:34px;padding:0 20px!important;border-radius:10px;font-weight:600;font-size:13.5px;box-shadow:none!important}
 .absend:hover{filter:brightness(.95)}
 .abstate{font-size:12px;color:var(--muted);margin-left:8px;white-space:nowrap;align-self:center;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.composer .inl.q-field--outlined.q-field--dense .q-field__control{min-height:34px;height:auto}
+.composer .inl .q-field__control:before,.composer .inl .q-field__control:after{border-radius:8px}
+.composer .inl .q-field__native,.composer .inl .q-field__input{min-height:32px;padding-top:0;padding-bottom:0}
+.composer .inl .q-field__marginal{height:34px}
+.composer .inl .q-field__prefix{min-width:44px;padding:0;color:var(--text-secondary);font-size:13px;line-height:32px}
+.composer .inl .q-chip{margin:2px 4px 2px 0}
 .abbottom{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 6px;width:100%;margin-top:6px;container-type:inline-size}
 .abbottom .abl{flex:0 1 auto;min-width:0;flex-wrap:nowrap}
 .abbottom .abicons{flex:none}

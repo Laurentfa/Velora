@@ -48,7 +48,7 @@ def favorite_addresses(kind: str, ref) -> list[str]:
     return [ref]
 
 
-def recipients_field(label: str, d: dict, key: str, options: dict[str, str]) -> tuple[ui.select, callable]:
+def recipients_field(label: str, d: dict, key: str, options: dict[str, str], inline: bool = False) -> tuple[ui.select, callable]:
     """Champ de destinataires avec suggestions (nom ou adresse), pastilles et groupes.
     Retourne le champ et une fonction pour y ajouter des adresses."""
     state = {"busy": False}
@@ -56,8 +56,12 @@ def recipients_field(label: str, d: dict, key: str, options: dict[str, str]) -> 
     cur = split_addrs(d[key])
     for a in cur:
         opts.setdefault(a, a)
-    sel = ui.select(opts, value=cur, label=label, multiple=True, with_input=True, new_value_mode="add-unique").props(
-        "outlined dense use-chips stack-label hide-dropdown-icon input-debounce=0").classes("w-full")
+    if inline:  # étiquette à gauche, dans la case : une seule ligne au lieu de deux
+        sel = ui.select(opts, value=cur, multiple=True, with_input=True, new_value_mode="add-unique").props(
+            f'outlined dense use-chips hide-dropdown-icon input-debounce=0 prefix="{label}" aria-label="{label}"').classes("w-full inl")
+    else:
+        sel = ui.select(opts, value=cur, label=label, multiple=True, with_input=True, new_value_mode="add-unique").props(
+            "outlined dense use-chips stack-label hide-dropdown-icon input-debounce=0").classes("w-full")
     sel.add_slot("selected-item", """
         <q-chip removable dense square color="blue-1" text-color="blue-10" class="q-ma-xs"
                 :tabindex="props.tabindex" @remove="props.removeAtIndex(props.index)">

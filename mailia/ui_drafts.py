@@ -51,25 +51,24 @@ class DraftsMixin:
         with ui.element("div").classes("composer"):
             if self.new:
                 accounts = {k: f"{c.label} ({c.email})" for k, c in sync.ACCOUNTS.items() if c.password}
-                ui.select(accounts, label="De", on_change=lambda e: self.account_changed(e.value)).bind_value(d, "account").props("outlined dense").classes("w-full q-mb-sm")
+                ui.select(accounts, on_change=lambda e: self.account_changed(e.value)).bind_value(d, "account").props('outlined dense prefix="De" aria-label="De"').classes("w-full inl q-mb-xs")
             if config.ai_enabled():
-                with ui.row().classes("w-full items-center no-wrap q-mb-sm gap-2"):
-                    ui.input("Décrivez le mail à rédiger" if self.new else "Dites à l'IA quoi répondre (facultatif)",
-                             placeholder="ex : relancer Mme Martin pour le devis" if self.new else "ex : accepter mais proposer jeudi…"
-                             ).bind_value(d, "ins").props("outlined dense stack-label").classes("col").on("keydown.enter", self.gen_draft)
+                with ui.row().classes("w-full items-center no-wrap q-mb-xs gap-2"):
+                    ui.input(placeholder="✦ Décrivez le mail à rédiger : ex. relancer Mme Martin pour le devis" if self.new else "✦ Dites à l'IA quoi répondre (facultatif) : ex. accepter mais proposer jeudi…"
+                             ).bind_value(d, "ins").props("outlined dense").classes("col inl").on("keydown.enter", self.gen_draft)
                     self.dictation_widget("ins")
                     self.gen_btn = ui.button("✦ Rédiger" if not d.get("gen") else "✦ Régénérer", on_click=self.gen_draft).props("unelevated no-caps color=primary")
             opts = contacts_ui.recipient_options()
-            to_sel, add_to = contacts_ui.recipients_field("À", d, "to", opts)
+            to_sel, add_to = contacts_ui.recipients_field("À", d, "to", opts, inline=True)
             self.rcpt_add = {"to": add_to}
-            cc_field, add_cc = contacts_ui.recipients_field("Cc", d, "cc", opts)
-            cc_field.classes("q-mt-sm")
-            bcc_field, add_bcc = contacts_ui.recipients_field("Cci (copie cachée)", d, "bcc", opts)
-            bcc_field.classes("q-mt-sm")
+            cc_field, add_cc = contacts_ui.recipients_field("Cc", d, "cc", opts, inline=True)
+            cc_field.classes("q-mt-xs")
+            bcc_field, add_bcc = contacts_ui.recipients_field("Cci", d, "bcc", opts, inline=True)
+            bcc_field.classes("q-mt-xs")
             bcc_field.set_visibility(bool(d.get("bcc")))
             self.rcpt_add.update(cc=add_cc, bcc=add_bcc)
             self.bcc_field = bcc_field
-            self.subject_input = ui.input("Objet").bind_value(d, "subject").props("outlined dense").classes("w-full q-mt-sm")
+            self.subject_input = ui.input().bind_value(d, "subject").props('outlined dense prefix="Objet" aria-label="Objet"').classes("w-full inl q-mt-xs")
             up = ui.upload(on_upload=self.on_upload, multiple=True, auto_upload=True,
                            max_file_size=25 * 1024 * 1024).props("hide-upload-btn").style("position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden")
             ui.run_javascript(f"window.__mailiaUp = {up.id}")  # cible des fichiers déposés sur la rédaction
