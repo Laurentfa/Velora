@@ -159,3 +159,25 @@ async def test_settings_offer_the_conversation_summary_switch(user: User) -> Non
     assert db.kv_get("thread_summary") == "0" and not ui_zoom.thread_summary()
     sw.set_value(True)
     assert ui_zoom.thread_summary()
+
+
+def test_message_summary_card_is_on_unless_turned_off():
+    assert ui_zoom.message_summary(), "par défaut : la carte « Résumé IA » est montrée en haut du message"
+    ui_zoom.set_message_summary(False)
+    assert db.kv_get("msg_summary") == "0" and not ui_zoom.message_summary()
+    ui_zoom.set_message_summary(True)
+    assert ui_zoom.message_summary()
+
+
+async def test_settings_offer_the_message_summary_switch(user: User) -> None:
+    @ui.page("/aff3")
+    def page():
+        _tab_aff({"CONVERSATIONS": True, "SIG_ON": True, "SIG_HTML": ""})
+
+    await user.open("/aff3")
+    sw = next(iter(user.find(marker="msg-summary-switch").elements))
+    assert sw.value is True
+    sw.set_value(False)
+    assert db.kv_get("msg_summary") == "0" and not ui_zoom.message_summary()
+    sw.set_value(True)
+    assert ui_zoom.message_summary()

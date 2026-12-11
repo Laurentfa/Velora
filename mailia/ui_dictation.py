@@ -91,7 +91,7 @@ class DictationMixin:
         btn, status = getattr(self, "dict_widgets", {}).get(target, (None, None))
         try:
             if btn is not None and getattr(btn, "_compact", False):
-                btn.text = "Arrêter" if recording else "Dicter"
+                btn.text = "Arrêter" if recording else "Dicter"  # masqué par le CSS « abicons » : reste en texte pour l'accessibilité
                 btn.clear()
                 with btn:
                     ui.html(icons.svg("stop" if recording else "mic", 18), sanitize=False)

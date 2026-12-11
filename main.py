@@ -1021,7 +1021,7 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
         with ui.scroll_area().classes("rbody"):
             with ui.column().classes("rcontent"):
                 use_ai = config.ai_enabled()
-                if use_ai and m["summary"]:
+                if use_ai and m["summary"] and ui_zoom.message_summary():  # Paramètres › Affichage : « Afficher le résumé IA en haut du message »
                     with ui.element("div").classes("aicard"):
                         with ui.row().classes("w-full items-center no-wrap"):
                             ui.label("✦ Résumé IA").classes("tag col")
@@ -1033,7 +1033,7 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                             ui.label("Suggestion : ne cliquer sur rien, vérifier l'expéditeur ou signaler comme indésirable").classes("sub")
                         elif m["suggested"]:
                             ui.label(f"Suggestion : {m['suggested']}").classes("sub")
-                elif use_ai:
+                elif use_ai and not m["summary"]:
                     with ui.element("div").classes("aicard"):
                         ui.label("✦ IA").classes("tag")
                         ui.label("Pas encore analysé.").classes("sub")
@@ -1155,30 +1155,38 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                 b.mark(mark)
             return b
 
-        with ui.row().classes("abar"):
-            with ui.element("div").classes("agrp"):
-                ui.label("Répondre").classes("aglab")
-                with ui.element("div").classes("aseg"):
-                    with ui.button(on_click=self.reply).props("unelevated no-caps no-wrap dense").classes("abp").tooltip("Répondre").mark("reply"):
-                        ui.html(icons.svg("reply", 18), sanitize=False)
-                        ui.label("Répondre")
-                    if multi:  # les trois actions de réponse côte à côte (Répondre, Répondre à tous, Transférer), avant la réponse rédigée par l'IA
-                        abtn("reply_all", "Répondre à tous", lambda: self.reply(all_=True), mark="reply-all")
-                    abtn("forward", "Transférer ce message", lambda: self.forward(m), mark="forward")
-                    if use_ai:
-                        with ui.button().props("flat no-caps no-wrap dense").classes("abia").tooltip(
-                                "L'IA rédige un brouillon : rien n'est envoyé, et aucun appel tant que vous ne choisissez pas"):
-                            ui.html(icons.svg("sparkle", 18), sanitize=False)
-                            ui.label("IA")
-                            ui.icon("expand_more", size="16px")
-                            with ui.menu():
-                                for it in self.ai_intents():
-                                    ui.menu_item(it["label"], on_click=lambda _, it=it: self.ai_reply(it["text"]))
-                                ui.separator()
-                                ui.menu_item("Traduire ce message en français", on_click=lambda: self.translate(m))
-                                ui.menu_item("Autre consigne…", on_click=self.ai_custom)
-                                ui.menu_item("✦ Suggérer des réponses pour ce message", on_click=self.suggest)
-                                ui.menu_item("Gérer cette liste…", on_click=self.manage_intents)
+        composing = bool(self.compose) and not self.new  # réponse en cours de rédaction : les boutons de réponse et la réponse rapide n'ont plus lieu d'être ; Organiser et Ranger se replient
+        holder: dict = {}
+        if composing:
+            ui.button("Organiser et ranger", icon="expand_more", on_click=lambda: holder["bar"].set_visibility(not holder["bar"].visible)).props("flat dense no-caps size=sm color=primary").mark("abar-toggle")
+        with ui.row().classes("abar") as bar:
+            holder["bar"] = bar
+            if composing:
+                bar.set_visibility(False)
+            if not composing:
+                with ui.element("div").classes("agrp"):
+                    ui.label("Répondre").classes("aglab")
+                    with ui.element("div").classes("aseg"):
+                        with ui.button(on_click=self.reply).props("unelevated no-caps no-wrap dense").classes("abp").tooltip("Répondre").mark("reply"):
+                            ui.html(icons.svg("reply", 18), sanitize=False)
+                            ui.label("Répondre")
+                        if multi:  # les trois actions de réponse côte à côte (Répondre, Répondre à tous, Transférer), avant la réponse rédigée par l'IA
+                            abtn("reply_all", "Répondre à tous", lambda: self.reply(all_=True), mark="reply-all")
+                        abtn("forward", "Transférer ce message", lambda: self.forward(m), mark="forward")
+                        if use_ai:
+                            with ui.button().props("flat no-caps no-wrap dense").classes("abia").tooltip(
+                                    "L'IA rédige un brouillon : rien n'est envoyé, et aucun appel tant que vous ne choisissez pas"):
+                                ui.html(icons.svg("sparkle", 18), sanitize=False)
+                                ui.label("IA")
+                                ui.icon("expand_more", size="16px")
+                                with ui.menu():
+                                    for it in self.ai_intents():
+                                        ui.menu_item(it["label"], on_click=lambda _, it=it: self.ai_reply(it["text"]))
+                                    ui.separator()
+                                    ui.menu_item("Traduire ce message en français", on_click=lambda: self.translate(m))
+                                    ui.menu_item("Autre consigne…", on_click=self.ai_custom)
+                                    ui.menu_item("✦ Suggérer des réponses pour ce message", on_click=self.suggest)
+                                    ui.menu_item("Gérer cette liste…", on_click=self.manage_intents)
             with ui.element("div").classes("agrp"):
                 ui.label("Organiser").classes("aglab")
                 with ui.element("div").classes("aseg"):
@@ -1208,11 +1216,12 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
                     abtn("folder_move", "Déplacer", self.move_dialog)
                     abtn("mail_unread", "Marquer non lu", lambda: self.act("unread"))
                     abtn("trash", "Supprimer", lambda: self.act("delete"), cls="abi abd")
-        with ui.row().classes("gap-1 items-center q-mt-sm"):
-            ui.label("Réponse rapide").classes("rmeta")
-            for q in self.quick_replies():
-                ui.button(q["label"], on_click=lambda _, q=q: self.quick_reply(q["text"])).props("flat dense no-caps size=sm").classes("qchip").tooltip(q["text"])
-            ui.button(icon="tune", on_click=self.manage_quick).props("flat dense round size=sm").tooltip("Gérer mes réponses rapides")
+        if not composing:
+            with ui.row().classes("gap-1 items-center q-mt-sm"):
+                ui.label("Réponse rapide").classes("rmeta")
+                for q in self.quick_replies():
+                    ui.button(q["label"], on_click=lambda _, q=q: self.quick_reply(q["text"])).props("flat dense no-caps size=sm").classes("qchip").tooltip(q["text"])
+                ui.button(icon="tune", on_click=self.manage_quick).props("flat dense round size=sm").tooltip("Gérer mes réponses rapides")
         atts = json.loads(m["att_json"]) if m["att_json"] else []
         if atts:
             with ui.row().classes("gap-1 items-center q-mt-xs"):
@@ -2579,6 +2588,11 @@ if not DB_ERROR:
     app.add_static_files("/pet", str(ui_pet.DIR))  # chat de compagnie
     app.on_startup(chromebridge.start)  # liaison avec l'extension Chrome (Windows)
     modules.load_all()  # modules personnels activés dans les Paramètres (aucun par défaut)
+
+    @app.get("/_velora/icons.svg")
+    def _icons_sprite():
+        from fastapi import Response
+        return Response(icons.sprite(), media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=3600"})
 
     @app.get("/_velora/ping/{cid}")
     def _ping(cid: str) -> dict:

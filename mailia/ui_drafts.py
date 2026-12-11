@@ -70,43 +70,6 @@ class DraftsMixin:
             self.rcpt_add.update(cc=add_cc, bcc=add_bcc)
             self.bcc_field = bcc_field
             self.subject_input = ui.input("Objet").bind_value(d, "subject").props("outlined dense").classes("w-full q-mt-sm")
-            with ui.row().classes("abtop"):
-                with ui.element("div").classes("agrp"):
-                    with ui.element("div").classes("aseg"):
-                        tbtn("eye_off", "Cci", lambda: bcc_field.set_visibility(not bcc_field.visible)).tooltip("Ajouter des destinataires en copie cachée (invisibles pour les autres)")
-                        self.importance_tool()
-                        self.dictation_widget("body", compact=True)
-                with ui.element("div").classes("agrp"):
-                    with ui.element("div").classes("aseg"):
-                        tbtn("image", "Image", self.insert_image).tooltip("Insérer une image dans le message")
-                        tbtn("signature", "Ma signature", self.insert_signature).tooltip("Insérer ma signature à l'endroit du curseur")
-                        with tbtn("stamp", "Modèle de signature").tooltip(
-                                "Choisir la signature de ce message : la vôtre, un modèle de Noël, ou aucune").mark("sig-model-tool"):
-                            with ui.menu():
-                                for key, label in (("", "Ma signature"), *((k, v[0]) for k, v in compose.all_models().items()), (compose.NO_SIGNATURE, "Sans signature")):
-                                    ui.menu_item(label, on_click=lambda _, k=key: self.choose_signature(k)).mark(f"sig-model-{key or 'mine'}")
-                                ui.separator()
-                                ui.menu_item("Gérer mes modèles de signature…", on_click=lambda: signature_models_dialog(self.host, self.reader.refresh)).mark("sig-model-manage")
-                        with tbtn("doc", "Modèles"):
-                            with ui.menu():
-                                tpls = db.templates_list()
-                                for t in tpls:
-                                    ui.menu_item(t["name"], on_click=lambda _, t=t: self.use_template(t))
-                                if not tpls:
-                                    ui.menu_item("Aucun modèle pour l'instant").props("disable")
-                                ui.separator()
-                                ui.menu_item("Enregistrer mon message comme modèle…", on_click=self.save_as_template)
-                                ui.menu_item("Gérer mes modèles…", on_click=self.manage_templates)
-                        self.composer_tools()  # outils des modules (ex. résumé du patient) : réponse, transfert ou message neuf
-                if config.ai_enabled() or (apple_writer.enabled() and apple_writer.available()):
-                    with ui.element("div").classes("agrp"):
-                        with ui.element("div").classes("aseg"):
-                            self.apple_tool()
-                            if config.ai_enabled():
-                                with tbtn("wand", "Améliorer").tooltip("Corriger ou réécrire avec l'IA"):
-                                    with ui.menu():
-                                        for mode, (label, _) in ai.REWRITE_MODES.items():
-                                            ui.menu_item(label, on_click=lambda _, m=mode: self.improve(m))
             up = ui.upload(on_upload=self.on_upload, multiple=True, auto_upload=True,
                            max_file_size=25 * 1024 * 1024).props("hide-upload-btn").style("position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden")
             ui.run_javascript(f"window.__mailiaUp = {up.id}")  # cible des fichiers déposés sur la rédaction
@@ -129,7 +92,44 @@ class DraftsMixin:
                                     ui.menu_item("Envoyer et archiver la conversation", on_click=lambda: self.send_with("archive", True)).mark("send-archive-menu")
                         ui.button("Annuler", on_click=self.cancel_compose).props("flat no-caps no-wrap dense").classes("abcancel")
                         self.save_label = ui.label("").classes("abstate")
-                with ui.element("div").classes("agrp abatt"):
+                # tous les outils sur la ligne d'Envoyer, en icônes (le libellé reste en infobulle)
+                with ui.element("div").classes("agrp abicons"):
+                    with ui.element("div").classes("aseg"):
+                        tbtn("eye_off", "Cci", lambda: bcc_field.set_visibility(not bcc_field.visible)).tooltip("Ajouter des destinataires en copie cachée (invisibles pour les autres)")
+                        self.importance_tool()
+                        self.dictation_widget("body", compact=True)
+                with ui.element("div").classes("agrp abicons"):
+                    with ui.element("div").classes("aseg"):
+                        tbtn("image", "Image", self.insert_image).tooltip("Insérer une image dans le message")
+                        tbtn("signature", "Ma signature", self.insert_signature).tooltip("Insérer ma signature à l'endroit du curseur")
+                        with tbtn("stamp", "Modèle de signature").tooltip(
+                                "Choisir la signature de ce message : la vôtre, un modèle de Noël, ou aucune").mark("sig-model-tool"):
+                            with ui.menu():
+                                for key, label in (("", "Ma signature"), *((k, v[0]) for k, v in compose.all_models().items()), (compose.NO_SIGNATURE, "Sans signature")):
+                                    ui.menu_item(label, on_click=lambda _, k=key: self.choose_signature(k)).mark(f"sig-model-{key or 'mine'}")
+                                ui.separator()
+                                ui.menu_item("Gérer mes modèles de signature…", on_click=lambda: signature_models_dialog(self.host, self.reader.refresh)).mark("sig-model-manage")
+                        with tbtn("doc", "Modèles").tooltip("Insérer un modèle de message"):
+                            with ui.menu():
+                                tpls = db.templates_list()
+                                for t in tpls:
+                                    ui.menu_item(t["name"], on_click=lambda _, t=t: self.use_template(t))
+                                if not tpls:
+                                    ui.menu_item("Aucun modèle pour l'instant").props("disable")
+                                ui.separator()
+                                ui.menu_item("Enregistrer mon message comme modèle…", on_click=self.save_as_template)
+                                ui.menu_item("Gérer mes modèles…", on_click=self.manage_templates)
+                        self.composer_tools()  # outils des modules (ex. résumé du patient) : réponse, transfert ou message neuf
+                if config.ai_enabled() or (apple_writer.enabled() and apple_writer.available()):
+                    with ui.element("div").classes("agrp abicons"):
+                        with ui.element("div").classes("aseg"):
+                            self.apple_tool()
+                            if config.ai_enabled():
+                                with tbtn("wand", "Améliorer").tooltip("Corriger ou réécrire avec l'IA"):
+                                    with ui.menu():
+                                        for mode, (label, _) in ai.REWRITE_MODES.items():
+                                            ui.menu_item(label, on_click=lambda _, m=mode: self.improve(m))
+                with ui.element("div").classes("agrp abatt abicons"):
                     with ui.element("div").classes("aseg"):
                         tbtn("paperclip", "Joindre un fichier", None).on(
                             "click", js_handler=f"() => {{ getElement({up.id}).$refs.qRef.pickFiles(); {FOCUS_EDITOR_JS} }}").tooltip("Joindre un fichier (25 Mo au total pour toutes les pièces jointes)")
@@ -137,20 +137,34 @@ class DraftsMixin:
                             "Scanner un document : numériser avec un scanner du réseau ou avec votre téléphone, et joindre le résultat en PDF")
             self.files_view()
             # la barre d'actions (et le bouton Envoyer) est au-dessus du texte : on n'a pas à descendre en bas d'un long message
+            self.composer_areas()  # zones des modules (ex. recherche d'un patient), juste au-dessus du texte
             self.editor = make_editor(d["html"], lambda e: d.__setitem__("html", e.value or ""))
             self.editor.classes("q-mt-sm")
 
+    def composer_message(self):
+        """Le message auquel on répond ou qu'on transfère (dict) ; None pour un message neuf."""
+        return (self.fwd_src if str(self.draft.get("reply_to") or "").startswith("fwd:") else None) if self.new else self.cur
+
+    def composer_insert(self, html: str) -> None:  # l'éditeur est créé plus bas que la barre d'outils : on le retrouve au moment d'insérer
+        ed = self.editor
+        ed.client.run_javascript(f"mailiaInsert({json.dumps(ed.html_id)}, {json.dumps(html)})")
+
+    def composer_areas(self) -> None:
+        """Zones des modules sous la rangée d'outils de la rédaction (voir ModuleAPI.add_composer_area). L'erreur d'un module reste dans son coin."""
+        for it in sorted(modules.slots.get("composer_area", []), key=lambda x: (x.get("order", 100), x["module"])):
+            api = modules.ModuleAPI({"id": it["module"], "dir": modules.DIR / it["module"], "name": it["module"]})
+            try:
+                it["build"](api, self, self.composer_message(), self.composer_insert)
+            except Exception:  # noqa: BLE001
+                log.exception("module %s : échec de la zone de rédaction", it["module"])
+
     def composer_tools(self) -> None:
         """Boutons ajoutés par les modules à la rangée d'outils de la rédaction (voir ModuleAPI.add_composer_tool). L'erreur d'un module reste dans son coin."""
-        message = (self.fwd_src if str(self.draft.get("reply_to") or "").startswith("fwd:") else None) if self.new else self.cur  # le message auquel on répond, ou celui qu'on transfère ; None pour un message neuf
-
-        def insert(html: str) -> None:  # l'éditeur est créé plus bas que la barre d'outils : on le retrouve au moment d'insérer
-            ed = self.editor
-            ed.client.run_javascript(f"mailiaInsert({json.dumps(ed.html_id)}, {json.dumps(html)})")
+        message, insert = self.composer_message(), self.composer_insert
         for it in sorted(modules.slots.get("composer", []), key=lambda x: (x.get("order", 100), x["module"])):
             api = modules.ModuleAPI({"id": it["module"], "dir": modules.DIR / it["module"], "name": it["module"]})
             try:
-                with tbtn(it["icon"], it["label"]).mark(f"compose-tool-{it['module']}"):
+                with tbtn(it["icon"], it["label"]).tooltip(it["label"]).mark(f"compose-tool-{it['module']}"):
                     it["build"](api, self, message, insert)
             except Exception:  # noqa: BLE001
                 log.exception("module %s : échec de l'outil de rédaction", it["module"])

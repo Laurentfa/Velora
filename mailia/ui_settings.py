@@ -331,6 +331,8 @@ def _tab_aff(f) -> None:
         with row("Résumer automatiquement les conversations", "Éteint : plus de carte « Résumé de la conversation » à l'ouverture d'une conversation, et plus d'appel à l'IA pour la produire. "
                  "Le bouton « Résumer la conversation » reste disponible à la demande. Les résumés des mails dans la liste ne changent pas."):
             ui.switch(value=ui_zoom.thread_summary(), on_change=lambda e: ui_zoom.set_thread_summary(bool(e.value))).props("dense").mark("thread-summary-switch")
+        with row("Afficher le résumé IA en haut du message", "Éteint : plus de carte « Résumé IA » (ni « Classé : … ») au-dessus d'un message ouvert. Le résumé reste affiché sous chaque mail dans la liste."):
+            ui.switch(value=ui_zoom.message_summary(), on_change=lambda e: ui_zoom.set_message_summary(bool(e.value))).props("dense").mark("msg-summary-switch")
         with row("Liste de mails compacte", "Une ligne par mail : expéditeur, objet et date, sans résumé de l'IA ni pastilles (sauf « Urgent »). Les actions apparaissent au survol."):
             ui.switch(value=ui_zoom.compact(), on_change=lambda e: ui_zoom.set_compact(bool(e.value))).props("dense").mark("density-switch")
 

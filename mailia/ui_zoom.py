@@ -77,5 +77,14 @@ def thread_summary() -> bool:
     return db.kv_get("thread_summary") != "0"
 
 
+def message_summary() -> bool:
+    """La carte « ✦ Résumé IA » est-elle montrée en haut d'un message ouvert ? Oui tant que le réglage n'a pas été éteint ; le résumé reste dans la liste de mails."""
+    return db.kv_get("msg_summary") != "0"
+
+
+def set_message_summary(on: bool) -> None:
+    db.kv_set("msg_summary", "1" if on else "0")
+
+
 def set_thread_summary(on: bool) -> None:
     db.kv_set("thread_summary", "1" if on else "0")

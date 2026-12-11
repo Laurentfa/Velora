@@ -130,8 +130,14 @@ async def test_the_main_signature_can_be_copied_without_touching_it(user, box) -
 
 def test_the_signature_editor_can_show_the_html_source() -> None:
     from mailia.ui_common import _editor_config
-    assert "viewsource" in sum(_editor_config(source=True)[0][-1:], [])
-    assert "viewsource" not in sum(_editor_config()[0], [])  # pas dans l'éditeur des messages
+    def names(toolbar):  # les boutons, y compris ceux rangés dans une liste déroulante (« Plus »)
+        out = []
+        for group in toolbar:
+            for item in group:
+                out += item["options"] if isinstance(item, dict) else [item]
+        return out
+    assert "viewsource" in names(_editor_config(source=True)[0])
+    assert "viewsource" not in names(_editor_config()[0])  # pas dans l'éditeur des messages
 
 
 def test_the_images_of_a_model_are_embedded_like_those_of_the_main_signature(monkeypatch) -> None:

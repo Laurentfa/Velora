@@ -47,6 +47,42 @@ _P = {
     "paperclip": ["M19.4 11.2l-7.2 7.2a4.6 4.6 0 0 1-6.5-6.5l7.5-7.5a3.1 3.1 0 0 1 4.4 4.4L10 15.4a1.5 1.5 0 0 1-2.2-2.2l6.6-6.6"],
     "scan": ["M4 8V6a2 2 0 0 1 2-2h2", "M16 4h2a2 2 0 0 1 2 2v2", "M20 16v2a2 2 0 0 1-2 2h-2", "M8 20H6a2 2 0 0 1-2-2v-2", "M7.8 12h8.4"],
     "send": ["M20.6 3.4L3.5 10.5l6.5 2.5 2.5 6.5z", "M10 13L20.6 3.4"],
+    # barre de mise en forme de l'éditeur de messages (préfixe « e_ »)
+    "e_bold": ["M7 5h6a3.5 3.5 0 0 1 0 7H7z", "M7 12h7a3.5 3.5 0 0 1 0 7H7z"],
+    "e_italic": ["M11 5h6", "M7 19h6", "M14 5l-4 14"],
+    "e_underline": ["M7 5v6a5 5 0 0 0 10 0V5", "M5 20h14"],
+    "e_strike": ["M5 12h14", "M16 7.5A4 3 0 0 0 12 6c-2.5 0-4 1.3-4 3 0 1.3 1.2 2 3 2.5", "M13 13c2 .5 3 1.4 3 2.7 0 1.6-1.6 2.8-4 2.8a4.5 3.2 0 0 1-4-1.8"],
+    "e_list": ["M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01"],
+    "e_olist": ["M11 6h9", "M11 12h9", "M11 18h9", "M4 5.5l1.2-.9V9", "M4 13.2h2l-2 2.6h2.2", "M4 18.6h2.2"],
+    "e_left": ["M4 6h16", "M4 10h10", "M4 14h16", "M4 18h10"],
+    "e_center": ["M4 6h16", "M7 10h10", "M4 14h16", "M7 18h10"],
+    "e_right": ["M4 6h16", "M10 10h10", "M4 14h16", "M10 18h10"],
+    "e_justify": ["M4 6h16", "M4 10h16", "M4 14h16", "M4 18h16"],
+    "e_link": ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
+    "e_imgplus": ["M15 8h.01", "M12.5 20H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v5.5", "M4 15l4-4c.9-.9 2-.9 2.8 0L13 13", "M16 19h6", "M19 16v6"],
+    "e_mood": ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M9 10h.01", "M15 10h.01", "M9.5 14.5a3.5 3 0 0 0 5 0"],
+    "e_undo": ["M9 14L4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
+    "e_redo": ["M15 14l5-5-5-5", "M20 9H9.5a5.5 5.5 0 0 0 0 11H13"],
+    "e_title": ["M5 6V5h14v1", "M12 5v14", "M9 19h6"],
+    "e_font": ["M5 19l7-14 7 14", "M8 14h8"],
+    "e_size": ["M3 8V5.5h10V8", "M8 5.5V18", "M6 18h4", "M13.5 13v-1.5h7V13", "M17 11.5V18", "M15.5 18h3"],
+    "e_color": ["M7 16l5-11 5 11", "M9 12h6", "M5 20h14"],
+    "e_highlight": ["M15 6l3 3", "M5 19l1-4L15 6l3 3-9 9z", "M4 21h6"],
+    "e_spacing": ["M11 6h9", "M11 12h9", "M11 18h9", "M6 5v14", "M4 7l2-2 2 2", "M4 17l2 2 2-2"],
+    "e_dots": ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
+    "e_quote": ["M10 11H6V7h4v4c0 2.5-1 4-3 5", "M18 11h-4V7h4v4c0 2.5-1 4-3 5"],
+    "e_hr": ["M4 12h16"],
+    "e_table": ["M4 5h16v14H4z", "M4 10h16", "M10 5v14"],
+    "e_check": ["M5 5h14v14H5z", "M9 12l2 2 4-4"],
+    "e_outdent": ["M20 6H10", "M20 12h-6", "M20 18H10", "M8 8l-4 4 4 4"],
+    "e_indent": ["M20 6H10", "M20 12h-6", "M20 18H10", "M4 8l4 4-4 4"],
+    "e_clear": ["M7 5h10", "M12 5v5", "M6 20L18 6"],
+    "e_sub": ["M4 6l8 8", "M12 6l-8 8", "M16 20h4", "M18 16v4"],
+    "e_sup": ["M4 10l8 8", "M12 10l-8 8", "M16 6h4", "M18 4v4"],
+    "e_full": ["M4 8V4h4", "M16 4h4v4", "M20 16v4h-4", "M8 20H4v-4"],
+    "e_source": ["M8 8l-4 4 4 4", "M16 8l4 4-4 4", "M13 6l-2 12"],
+    "e_bottom": ["M12 4v12", "M7 12l5 5 5-5", "M5 20h14"],
+    "e_top": ["M12 20V8", "M7 12l5-5 5 5", "M5 4h14"],
 }
 
 # glyphes utilisés jusqu'ici dans la colonne de gauche -> icône
@@ -72,3 +108,14 @@ def svg(name: str, size: int = 21) -> str:
         _cache[key] = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 24 24"{fill} stroke="currentColor" stroke-width="1.7" '
                        f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{paths}</svg>')
     return _cache[key]
+
+
+def sprite() -> str:
+    """Toutes les icônes dans un seul fichier SVG (un <symbol> par icône, au trait « currentColor ») : l'éditeur de messages les prend par « svguse: » et elles suivent
+    la couleur du texte, au survol comme en thème sombre (une image ne le ferait pas)."""
+    out = ['<svg xmlns="http://www.w3.org/2000/svg">']
+    for name, paths in _P.items():
+        body = "".join(f'<path d="{d}"/>' for d in paths)
+        out.append(f'<symbol id="{name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{body}</symbol>')
+    out.append("</svg>")
+    return "".join(out)

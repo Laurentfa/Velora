@@ -5,8 +5,8 @@
 CSS = """
 :root{--bg:#f5f7fa;--side:#e9eef5;--surface:#fff;--surface2:#eef2f8;--text:#1b2430;--muted:#66768a;--line:#dfe6ef;
  --accent:#0a66e8;--accent-soft:#e1edff;--ai:#0a66e8;--ai-soft:#eaf3ff;--hi:#d92d3a;--hi-soft:#fdecee;--sel:#d6e6ff}
-.q-tooltip{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(20,40,80,.18);font-size:12.5px;padding:6px 10px;pointer-events:none;animation:mtip 4.2s forwards}
-@keyframes mtip{0%,47%{opacity:0}52%,95%{opacity:1}100%{opacity:0;visibility:hidden}}
+.q-tooltip{background:var(--surface)!important;color:var(--text)!important;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(20,40,80,.18);font-size:12.5px;padding:6px 10px;pointer-events:none;animation:mtip 4.5s forwards}
+@keyframes mtip{0%,8%{opacity:0}12%,92%{opacity:1}100%{opacity:0;visibility:hidden}}  /* attend ≈ 0,4 s avant de s'afficher (c'était 2 s), reste ≈ 3,7 s */
 .csvt{border-collapse:collapse;font-size:13px;white-space:nowrap}.csvt th,.csvt td{border:1px solid var(--line);padding:5px 10px;text-align:left;max-width:360px;overflow:hidden;text-overflow:ellipsis;user-select:text}
 .csvt th{position:sticky;top:0;background:var(--surface);font-weight:700;z-index:1}.csvt tbody tr:nth-child(even){background:var(--surface)}
 .srcrow{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.srcrow:hover{background:var(--accent-soft)}
@@ -122,9 +122,13 @@ body.resizing iframe{pointer-events:none}
 .absend{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 84%,#fff),var(--accent))!important;color:#fff!important;min-height:34px;padding:0 20px!important;border-radius:10px;font-weight:600;font-size:13.5px;box-shadow:none!important}
 .absend:hover{filter:brightness(.95)}
 .abstate{font-size:12px;color:var(--muted);margin-left:8px;white-space:nowrap;align-self:center;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.abbottom{display:flex;flex-wrap:nowrap;align-items:flex-end;gap:10px;width:100%;margin-top:6px;container-type:inline-size}
-.abbottom .abl{flex:1 1 0;min-width:0;flex-wrap:nowrap}
-.abbottom .abatt{flex:none}
+.abbottom{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 6px;width:100%;margin-top:6px;container-type:inline-size}
+.abbottom .abl{flex:0 1 auto;min-width:0;flex-wrap:nowrap}
+.abbottom .abicons{flex:none}
+.abbottom .abatt{flex:none;margin-left:auto}
+.abicons .q-btn__content .block{max-width:0;overflow:hidden;white-space:nowrap;margin:0}  /* outils en icônes : le libellé reste en infobulle (display:none est écrasé par les styles de Quasar, d'où cette largeur nulle) */
+.abicons .aseg .abt{padding:0 6px}
+.abicons .aseg .q-btn .q-btn__content{gap:0}  /* l'écart icône/texte caché ne doit plus prendre de place */
 @container (max-width:720px){.abatt .q-btn__content .block{max-width:0;overflow:hidden;white-space:nowrap;margin:0}.abatt .q-btn__content{gap:0}.abatt .abt{padding:0 9px}}
 .abbottom{margin-top:4px;margin-bottom:11px;align-items:center}
 .abbottom .aseg{padding:2px}
@@ -267,8 +271,15 @@ body.compact .swrap:hover .rowact{opacity:1}
 .pvframe{width:100%;height:100%;border:0;min-height:600px;background:#fff;color-scheme:light}
 body.body--dark .pvframe{filter:invert(1) hue-rotate(180deg);background:#dae0e9}  /* comme les mails : le document (build_doc) prévoit cette inversion en thème sombre */
 .mailedit{border:1px solid var(--line);border-radius:12px;overflow:hidden;flex-shrink:0}
-.mailedit .q-editor__toolbars-container{background:var(--surface2)}
-.mailedit .q-editor__toolbar{border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mailedit .q-editor__toolbars-container{background:var(--surface)}
+.mailedit .q-editor__toolbar{border-bottom:1px solid var(--line);flex-wrap:wrap;padding:6px 8px;gap:6px 0}
+.mailedit .q-editor__toolbar-group,.mailedit .q-editor__toolbar .q-btn-group{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:1px;margin-right:6px;box-shadow:none}
+.mailedit .q-editor__toolbar .q-separator{display:none}
+.mailedit .q-editor__toolbar .q-btn{border-radius:7px;min-width:0!important;padding:2px 4px!important;margin:0 1px!important}
+.mailedit .q-editor__toolbar-group{margin:0 6px 0 0!important}
+.mailedit .q-editor__toolbar .q-btn-dropdown__arrow{display:none}  /* listes réduites à leur icône : l'info-bulle dit ce qu'elles font */
+.mailedit .q-editor__toolbar .q-btn-dropdown--simple .q-btn__content{gap:0}
+.mailedit .q-editor__toolbar .q-btn:hover{background:var(--accent-soft);color:var(--accent)}
 .mailedit .q-editor__content{background:#fff;color:#1b2430;font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.45}
 body.body--dark .mailframe,body.body--dark .mailedit .q-editor__content{filter:invert(1) hue-rotate(180deg)}
 body.body--dark .mailedit .q-editor__content img{filter:invert(1) hue-rotate(180deg)}
@@ -276,6 +287,7 @@ body.body--dark .mailedit .q-editor__content{background:#dae0e9}  /* devient #1a
 body.body--dark .mailframe{background:#dae0e9}
 .mailedit .q-editor__content blockquote{margin:0 0 0 4px;padding-left:12px;border-left:3px solid #d6e0ee;color:#44546a}
 .mailedit .q-editor__content table td{border:1px solid #c5d0e0}
+.mailedit .q-editor__content blockquote table td,.mailedit .q-editor__content blockquote table th{border:0}  /* message cité : ses tableaux ne servent qu'à la mise en page, pas de cadres gris */
 .mailedit .q-editor__content img{max-width:100%;height:auto}
 .mailedit .q-btn{color:var(--text)}
 .swrap.dragging{opacity:.45}

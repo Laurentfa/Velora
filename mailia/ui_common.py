@@ -43,6 +43,25 @@ _TABLE = ('<table border="1" cellpadding="6" style="border-collapse:collapse;wid
           + "<tr>" + "<td>&nbsp;</td>" * 3 + "</tr>" + "<tr>" + "<td>&nbsp;</td>" * 3 + "</tr>" + "<tr>" + "<td>&nbsp;</td>" * 3 + "</tr></table><p><br></p>")
 
 
+def _ic(name: str) -> str:
+    """Icône de Velora pour l'éditeur (trait fin, prend la couleur du texte)."""
+    return f"svguse:/_velora/icons.svg#{name}|0 0 24 24"
+
+
+# commandes de la barre (celles de Quasar comme les nôtres) -> icône de Velora
+_EDITOR_ICONS = {"undo": "e_undo", "redo": "e_redo", "bold": "e_bold", "italic": "e_italic", "underline": "e_underline", "strike": "e_strike",
+                 "unordered": "e_list", "ordered": "e_olist", "left": "e_left", "center": "e_center", "right": "e_right", "justify": "e_justify",
+                 "link": "e_link", "quote": "e_quote", "hr": "e_hr", "outdent": "e_outdent", "indent": "e_indent", "removeFormat": "e_clear",
+                 "subscript": "e_sub", "superscript": "e_sup", "chk": "e_check", "tbl": "e_table", "imgp": "e_imgplus"}
+
+
+_IN_LISTS = {"strike": ("strikeThrough", "Barré"), "subscript": ("subscript", "Indice"), "superscript": ("superscript", "Exposant"),
+             "quote": ("formatBlock", "Citation", "BLOCKQUOTE"), "hr": ("insertHorizontalRule", "Insérer une ligne de séparation"),
+             "outdent": ("outdent", "Diminuer le retrait"), "indent": ("indent", "Augmenter le retrait"), "removeFormat": ("removeFormat", "Supprimer la mise en forme"),
+             "left": ("justifyLeft", "Aligner à gauche"), "center": ("justifyCenter", "Centrer"), "right": ("justifyRight", "Aligner à droite"),
+             "justify": ("justifyFull", "Justifier")}
+
+
 def _editor_config(source: bool = False) -> tuple[list, dict]:
     defs: dict = {}
     for i, (name, hexv, ico) in enumerate(_COLORS):
@@ -54,26 +73,32 @@ def _editor_config(source: bool = False) -> tuple[list, dict]:
         defs[f"em{i}"] = {"label": e, "tip": e, "cmd": "insertText", "param": e}
     for i, (name, tag) in enumerate(_STYLES):
         defs[f"st{i}"] = {"label": name, "tip": name, "cmd": "formatBlock", "param": tag}
-    defs["chk"] = {"icon": "check_box_outline_blank", "tip": "Case à cocher", "cmd": "insertText", "param": "☐ "}
-    defs["tbl"] = {"icon": "table_chart", "tip": "Insérer un tableau…", "cmd": "insertHTML", "param": _TABLE}
+    defs["chk"] = {"icon": _ic("e_check"), "tip": "Case à cocher", "cmd": "insertText", "param": "☐ "}
+    defs["tbl"] = {"icon": _ic("e_table"), "tip": "Insérer un tableau…", "cmd": "insertHTML", "param": _TABLE}
+    for cmd, name in _EDITOR_ICONS.items():  # boutons de la barre : seule l'icône change, la commande et l'info-bulle de Quasar restent
+        if cmd not in _IN_LISTS:
+            defs.setdefault(cmd, {})["icon"] = _ic(name)
+    for cmd, (action, tip, *param) in _IN_LISTS.items():  # rangés dans une liste (Plus, alignement), Quasar n'ajoute pas la commande d'origine à une définition : on la donne en entier
+        defs[cmd] = {"icon": _ic(_EDITOR_ICONS[cmd]), "tip": tip, "cmd": action, **({"param": param[0]} if param else {})}
+    def dd(icon: str, tip: str, options: list, lst: str = "no-icons") -> dict:
+        """Une liste déroulante réduite à son icône (l'info-bulle dit ce qu'elle fait)."""
+        return {"icon": icon, "tip": tip, "fixedIcon": True, "fixedLabel": True, "label": "", "list": lst, "options": options}  # fixedLabel : l'option choisie ne s'affiche pas à côté de l'icône (la barre s'élargirait)
+
+    # Une seule ligne de capsules ; les commandes rares sont derrière « Plus ».
     toolbar = [
         ["undo", "redo"],
-        [{"label": "Police", "icon": "font_download", "fixedLabel": True, "fixedIcon": True, "list": "no-icons",
-          "options": ["default_font", *EDITOR_FONTS]},
-         {"label": "Taille", "icon": "format_size", "fixedLabel": True, "fixedIcon": True, "list": "no-icons",
-          "options": [f"sz{i}" for i in range(len(_SIZES))]}],
-        [{"label": "Style", "icon": "title", "fixedLabel": True, "fixedIcon": True, "list": "no-icons", "tip": "Style de paragraphe (titres)",
-          "options": [f"st{i}" for i in range(len(_STYLES))]}],
-        ["bold", "italic", "underline", "strike"],
-        [{"icon": "format_color_text", "tip": "Couleur du texte", "fixedIcon": True, "list": "no-icons", "options": [f"col{i}" for i in range(len(_COLORS))]},
-         {"icon": "highlight", "tip": "Surligner le texte", "fixedIcon": True, "list": "no-icons", "options": [f"hl{i}" for i in range(len(_HILITES))]}],
-        ["left", "center", "right", "justify"],
-        ["unordered", "ordered", "outdent", "indent", "chk",
-         {"icon": "format_line_spacing", "tip": "Interligne", "fixedIcon": True, "list": "no-icons", "options": [f"ls{i}" for i in range(len(_SPACINGS))]}],
-        ["quote", "link", "hr", "tbl", "imgp",
-         {"icon": "mood", "tip": "Insérer un emoji", "fixedIcon": True, "list": "no-icons", "options": [f"em{i}" for i in range(len(emos))]}],
-        ["subscript", "superscript", "removeFormat"],
-        ["viewsource", "fullscreen"] if source else ["fullscreen"],
+        [dd(_ic("e_title"), "Style de paragraphe (titres)", [f"st{i}" for i in range(len(_STYLES))])],
+        ["bold", "italic", "underline"],
+        ["unordered", "ordered", dd(_ic("e_left"), "Alignement", ["left", "center", "right", "justify"], "only-icons")],
+        ["link", "imgp", dd(_ic("e_mood"), "Insérer un emoji", [f"em{i}" for i in range(len(emos))])],
+        [dd(_ic("e_font"), "Police", ["default_font", *EDITOR_FONTS]),
+         dd(_ic("e_size"), "Taille du texte", [f"sz{i}" for i in range(len(_SIZES))]),
+         dd(_ic("e_color"), "Couleur du texte", [f"col{i}" for i in range(len(_COLORS))]),
+         dd(_ic("e_highlight"), "Surligner le texte", [f"hl{i}" for i in range(len(_HILITES))]),
+         dd(_ic("e_spacing"), "Interligne", [f"ls{i}" for i in range(len(_SPACINGS))])],
+        [{"icon": _ic("e_dots"), "label": "Plus", "fixedLabel": True, "fixedIcon": True, "list": "only-icons", "tip": "Plus de commandes",
+          "options": ["strike", "subscript", "superscript", "quote", "hr", "chk", "tbl", "outdent", "indent", "removeFormat",
+                      *(["viewsource"] if source else []), "fullscreen"]}],
     ]
     return toolbar, defs
 
@@ -85,7 +110,7 @@ def _definitions_js(defs: dict) -> str:
         label = f"{str(pt).replace('.', ',')}" + (" (normal)" if pt == _DEFAULT_SIZE else "")
         extra[f"sz{i}"] = {"label": label, "tip": f"{str(pt).replace('.', ',')} pt" + (" (normal)" if pt == _DEFAULT_SIZE else ""), "handler": f"@@window.mailiaSize({pt})@@"}
     extra |= {f"ls{i}": {"label": name, "tip": name, "handler": f"@@window.mailiaLine({v})@@"} for i, (name, v) in enumerate(_SPACINGS)}
-    extra["imgp"] = {"icon": "add_photo_alternate", "tip": "Insérer une image", "handler": "@@window.mailiaPickImage()@@"}
+    extra["imgp"] = {"icon": _ic("e_imgplus"), "tip": "Insérer une image", "handler": "@@window.mailiaPickImage()@@"}
     raw = json.dumps({**defs, **extra}, ensure_ascii=False)
     return re.sub(r'"@@(.*?)@@"', lambda m: "() => " + m.group(1).replace('\\"', '"'), raw)
 
