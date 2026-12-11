@@ -33,13 +33,16 @@ jobs:
           python -m venv .venv
           PY=$([ "$RUNNER_OS" = Windows ] && echo .venv/Scripts/python || echo .venv/bin/python)
           $PY -m pip install -r requirements.txt -r requirements-dev.txt
+          # orjson (installé par NiceGUI, sans correctif pour les avis PYSEC-2026-4403 à 4406) n'est pas livré : NiceGUI retombe sur le module json standard.
+          # Les tests ci-dessous tournent donc sans lui, et la version construite ne l'embarque pas.
+          $PY -m pip uninstall -y orjson
       - name: Avis de sécurité des dépendances
         shell: bash
         run: |
           PY=$([ "$RUNNER_OS" = Windows ] && echo .venv/Scripts/python || echo .venv/bin/python)
           $PY -m pip install pip-audit
           # une version qui embarque une bibliothèque avec une faille connue n'est pas publiée (pour passer outre un avis sans objet : ajouter --ignore-vuln <identifiant>)
-          $PY -m pip_audit -r requirements.txt
+          $PY -m pip_audit -r requirements.txt --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406  # ces 4 avis ne visent qu'orjson, retiré de la version (voir plus haut) : tout autre avis bloque toujours
       - name: Tests
         shell: bash
         run: |
