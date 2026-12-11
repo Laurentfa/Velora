@@ -1355,6 +1355,48 @@ SWIPE_JS = """<script>
 
 # Garde-fou : après une veille ou une fenêtre masquée, la page peut rester coupée du serveur (les clics ne font alors plus rien).
 # On relance la connexion, puis, si elle ne revient pas, on recharge la page (le message ouvert est rouvert au rechargement).
+EDITOR_TIPS_JS = """<script>
+/* Info-bulles de la barre d'édition : celles de l'éditeur attendent 1 s (imposé par lui) et n'existent pas pour ses listes déroulantes (alignement, police…).
+   Ici : ≈ 0,3 s pour tous les boutons de la barre et du menu « Plus ». */
+(() => {
+  if (window.__edTips) return; window.__edTips = 1;
+  const SEL = '.q-editor__toolbar .q-btn, .q-menu .q-editor__toolbar-group .q-btn';
+  const TIPS = {e_title: 'Style de paragraphe (titres)', e_left: 'Alignement', e_mood: 'Insérer un emoji', e_font: 'Police', e_size: 'Taille du texte',
+                e_color: 'Couleur du texte', e_highlight: 'Surligner le texte', e_spacing: 'Interligne'};
+  const KEYS = {Gras: 'B', Italique: 'I', 'Souligné': 'U', 'Barré': 'S'};
+  let tip = null, timer = null;
+  const hide = () => { clearTimeout(timer); if (tip) { tip.remove(); tip = null; } };
+  const textOf = b => {
+    const use = b.querySelector('use'); const id = use && (use.getAttribute('href') || use.getAttribute('xlink:href') || '').split('#')[1];
+    const lab = (b.getAttribute('aria-label') || '').trim();
+    if (id && TIPS[id] && b.closest('.q-btn-dropdown')) return TIPS[id];
+    if (lab && !/^Développer|^Réduire|^Effondrement/.test(lab)) return lab + (KEYS[lab] ? ' (Ctrl+' + KEYS[lab] + ')' : '');
+    return '';
+  };
+  document.addEventListener('mouseover', e => {
+    const b = e.target.closest && e.target.closest(SEL); if (!b) return;
+    hide();
+    timer = setTimeout(() => {
+      const t = textOf(b); if (!t || !b.isConnected) return;
+      tip = document.createElement('div'); tip.className = 'q-tooltip mtip-own'; tip.textContent = t;
+      tip.style.cssText = 'position:fixed;z-index:10000;animation:none;opacity:1;visibility:visible;white-space:nowrap';
+      document.body.appendChild(tip);
+      const r = b.getBoundingClientRect();
+      tip.style.left = Math.max(4, Math.min(innerWidth - tip.offsetWidth - 4, r.left + r.width / 2 - tip.offsetWidth / 2)) + 'px';
+      tip.style.top = (r.bottom + 6) + 'px';
+    }, 300);
+  }, true);
+  document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest(SEL)) hide(); }, true);
+  document.addEventListener('mousedown', hide, true);
+  new MutationObserver(list => {  // l'info-bulle de l'éditeur (1 s) ne doit pas venir doubler la nôtre
+    for (const m of list) for (const n of m.addedNodes) {
+      if (n.classList && n.classList.contains('q-tooltip') && !n.classList.contains('mtip-own') && document.querySelector('.q-editor__toolbar .q-btn:hover, .q-menu .q-editor__toolbar-group .q-btn:hover')) n.style.display = 'none';
+    }
+  }).observe(document.documentElement, {childList: true, subtree: true});
+})();
+</script>"""
+
+
 WATCHDOG_JS = """<script>
 (function () {
   var bad = 0, busy = false;
