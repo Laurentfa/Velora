@@ -1279,11 +1279,16 @@ SWIPE_JS = """<script>
     e.preventDefault(); t.classList.remove('over');
     t.dispatchEvent(new CustomEvent('dropmail', {detail: {id: drag.id}}));
   });
-  document.addEventListener('dragend', () => {
+  const dragEnd = () => {
     if (drag) drag.el.classList.remove('dragging');
     drag = null; document.body.classList.remove('dragging-mail');
     document.querySelectorAll('.droptarget').forEach(t => t.classList.remove('valid', 'over'));
-  });
+    document.querySelectorAll('.swrap.dragging').forEach(x => x.classList.remove('dragging'));
+  };
+  document.addEventListener('dragend', dragEnd, true);  // en capture : l'événement n'arrive plus si la ligne glissée a été retirée de la page par un rafraîchissement
+  document.addEventListener('drop', () => setTimeout(dragEnd, 0), true);
+  // filet : un glisser qui s'est terminé sans « dragend » laissait les dossiers grisés et inaccessibles ; dès que la souris bouge sans bouton enfoncé, on remet tout en état
+  document.addEventListener('mousemove', e => { if (e.buttons === 0 && document.body.classList.contains('dragging-mail')) dragEnd(); }, true);
   // réorganisation des dossiers de la barre latérale (au même niveau seulement) : une ligne se dépose avant ou après une autre
   let dragF = null;
   const fclear = () => document.querySelectorAll('.ins-before, .ins-after').forEach(x => x.classList.remove('ins-before', 'ins-after'));
