@@ -8,6 +8,11 @@ d'une fonction (~9000 appels à inspect.signature, un quart du temps de dessin).
 import sys
 import weakref
 
+# orjson n'est pas livré (voir la publication). Sur certains postes la version construite contient pourtant un dossier « orjson » vide, laissé par la désinstallation :
+# « import orjson » réussit alors sans rien contenir, et NiceGUI, qui ne rattrape qu'un ImportError, plante au démarrage (« module 'orjson' has no attribute 'OPT_SERIALIZE_NUMPY' »).
+# On déclare donc orjson absent AVANT d'importer NiceGUI : il retombe sur le module json standard, partout et toujours.
+sys.modules["orjson"] = None
+
 from nicegui import helpers
 from nicegui.elements.dialog import Dialog
 
