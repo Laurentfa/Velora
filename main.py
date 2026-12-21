@@ -177,6 +177,22 @@ class _ReaderRefreshable(ui.refreshable_method):
 ALERT_QUIET_S = 12  # secondes de calme avant d'afficher les alertes en attente (elles arrivent souvent par grappes, au réveil du Mac)
 
 
+
+# Retient les premiers mails visibles de la liste et leur place à l'écran, puis remet la liste à cet endroit dès que ses lignes sont redessinées. Sur un ordinateur lent (Windows), la liste met parfois plus d'une seconde à
+# revenir après un archivage ou une suppression : on réessaie toutes les 40 ms (4 s au plus) jusqu'à ce que la position tienne, et on s'arrête dès que vous touchez la liste (molette, doigt, clic, touche).
+KEEP_SCROLL_JS = ("(()=>{const root=document.getElementById(%s);if(!root)return;const Q='.q-scrollarea__container';const sc0=root.querySelector(Q);if(!sc0||sc0.scrollTop<=8)return;"
+                  "const top=sc0.getBoundingClientRect().top;const A=[];"
+                  "for(const r of sc0.querySelectorAll('[data-marker^=\"row-\"]')){const b=r.getBoundingClientRect();if(b.bottom>top+1){A.push({m:r.getAttribute('data-marker'),off:b.top-top});if(A.length>=4)break;}}"
+                  "const pos=sc0.scrollTop;let stop=false,ok=0,n=0;const quit=()=>{stop=true;};"
+                  "['wheel','touchstart','mousedown','keydown'].forEach(ev=>root.addEventListener(ev,quit,{once:true,passive:true,capture:true}));"
+                  "const tick=()=>{if(stop||n++>100)return;const sc=root.querySelector(Q);let done=false;"
+                  "if(sc&&sc.querySelector('[data-marker^=\"row-\"]')){const t=sc.getBoundingClientRect().top;const rows=Array.from(sc.querySelectorAll('[data-marker^=\"row-\"]'));"
+                  "for(const a of A){const el=rows.find(r=>r.getAttribute('data-marker')===a.m);if(el){const d=(el.getBoundingClientRect().top-t)-a.off;if(Math.abs(d)>1)sc.scrollTop+=d;else ok++;done=true;break;}}"
+                  "if(!done&&sc.scrollHeight-sc.clientHeight>=pos-1){if(Math.abs(sc.scrollTop-pos)>1)sc.scrollTop=pos;else ok++;done=true;}}"
+                  "if(!done)ok=0;if(ok<8)setTimeout(tick,40);};"
+                  "setTimeout(tick,30);})()")
+
+
 class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, FilesMixin, OutboxMixin, TasksMixin, MailToolsMixin, ComposeAiMixin, DraftsMixin, DictationMixin, AppleWriterMixin, WeatherMixin, AgendaMixin, FeedMixin, ServerRulesMixin):
     """État et interface d'une fenêtre (chaque client a la sienne)."""
 
@@ -1702,13 +1718,7 @@ class Mailbox(PrivacyMixin, BulkMixin, ScanMixin, CleanupMixin, SearchMixin, Fil
         même endroit (un mail arrivé en haut ne repousse plus la liste). Tout se passe dans le navigateur, sans réponse à attendre ; rien n'est fait si la liste est déjà tout en haut (le nouveau mail s'y voit alors)."""
         if self.rows_area is None or self.rows_area.is_deleted:
             return
-        js = ("(()=>{const root=document.getElementById(%s);const sc=root&&root.querySelector('.q-scrollarea__container');if(!sc||sc.scrollTop<=8)return;"
-              "const top=sc.getBoundingClientRect().top;let a={m:null,off:0,pos:sc.scrollTop};"
-              "for(const r of sc.querySelectorAll('[data-marker^=\"row-\"]')){const b=r.getBoundingClientRect();if(b.bottom>top+1){a={m:r.getAttribute('data-marker'),off:b.top-top,pos:sc.scrollTop};break;}}"
-              "const fix=()=>{const t=sc.getBoundingClientRect().top;let done=false;"
-              "if(a.m){for(const r of sc.querySelectorAll('[data-marker^=\"row-\"]')){if(r.getAttribute('data-marker')===a.m){sc.scrollTop+=(r.getBoundingClientRect().top-t)-a.off;done=true;break;}}}"
-              "if(!done)sc.scrollTop=a.pos;};"
-              "[60,250,700].forEach(ms=>setTimeout(fix,ms));})()" % json.dumps(f"c{self.rows_area.id}"))  # la liste se dessine dans le navigateur un peu après : la position est remise après chaque étape
+        js = KEEP_SCROLL_JS % json.dumps(f"c{self.rows_area.id}")
         try:
             self.rows_area.client.run_javascript(js)
         except Exception:  # noqa: BLE001 — pas de page : rien à conserver
